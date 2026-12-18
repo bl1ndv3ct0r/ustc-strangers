@@ -6,8 +6,8 @@ const { ReportStore, DEFAULT_TTL_MS, DEFAULT_MAX_REPORTS } = require('../server/
 
 function sample(overrides = {}) {
   return {
-    reporter: { sessionId: 'reporter-1', department: 'cse' },
-    reported: { sessionId: 'reported-1', department: null },
+    reporter: { sessionId: 'reporter-1' },
+    reported: { sessionId: 'reported-1' },
     recentMessages: [
       { role: 'reporter', text: 'hi', at: '2026-01-01T00:00:01.000Z' },
       { role: 'stranger', text: 'hello', at: '2026-01-01T00:00:02.000Z' }
@@ -24,7 +24,7 @@ test('defaults are 24 hours and 500 reports', () => {
   assert.equal(store.maxReports, 500);
 });
 
-test('add stores a snapshot with timestamps, normalized departments and a unique id', () => {
+test('add stores a snapshot with timestamps, session ids and a unique id', () => {
   const now = 1_800_000_000_000;
   const store = new ReportStore({ ttlMs: 60_000, now: () => now });
 
@@ -35,8 +35,8 @@ test('add stores a snapshot with timestamps, normalized departments and a unique
   assert.notEqual(first.id, second.id);
   assert.equal(first.createdAt, new Date(now).toISOString());
   assert.equal(first.expiresAt, new Date(now + 60_000).toISOString());
-  assert.deepEqual(first.reporter, { sessionId: 'reporter-1', department: 'cse' });
-  assert.deepEqual(first.reported, { sessionId: 'reported-1', department: null });
+  assert.deepEqual(first.reporter, { sessionId: 'reporter-1' });
+  assert.deepEqual(first.reported, { sessionId: 'reported-1' });
   assert.equal(first.recentMessages.length, 2);
   assert.equal(store.size(), 2);
 });
@@ -44,8 +44,8 @@ test('add stores a snapshot with timestamps, normalized departments and a unique
 test('list returns newest first and defensive copies', () => {
   const now = 1_800_000_000_000;
   const store = new ReportStore({ now: () => now });
-  const first = store.add(sample({ reporter: { sessionId: 'first', department: 'eee' } }));
-  const second = store.add(sample({ reporter: { sessionId: 'second', department: 'bba' } }));
+  const first = store.add(sample({ reporter: { sessionId: 'first' } }));
+  const second = store.add(sample({ reporter: { sessionId: 'second' } }));
 
   const listed = store.list();
   assert.equal(listed.length, 2);
@@ -91,7 +91,7 @@ test('the report cap evicts the oldest entries', () => {
 
   const ids = [];
   for (let i = 0; i < 5; i += 1) {
-    ids.push(store.add(sample({ reporter: { sessionId: `user-${i}`, department: null } })).id);
+    ids.push(store.add(sample({ reporter: { sessionId: `user-${i}` } })).id);
   }
 
   assert.equal(store.size(), 3);

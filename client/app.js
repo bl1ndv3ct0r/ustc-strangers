@@ -2,9 +2,8 @@
    USTC Strangers — frontend behaviour
    --------------------------------------------------------------------------
    Security rule for this file: server- or user-supplied data (messages,
-   department labels, nicknames, error text, notices) is ONLY inserted with
-   textContent or DOM creation APIs. HTML-string injection sinks are never
-   used with dynamic data.
+   notices, error text) is ONLY inserted with textContent or DOM creation
+   APIs. HTML-string injection sinks are never used with dynamic data.
    ========================================================================== */
 (function () {
   'use strict';
@@ -24,24 +23,6 @@
     turnstileEnabled: false,
     turnstileSiteKey: null,
     maxMessageLength: 500,
-    departments: [
-      { value: 'any', label: 'Any Dept' },
-      { value: 'cse', label: 'CSE' },
-      { value: 'eee', label: 'EEE' },
-      { value: 'pharmacy', label: 'Pharmacy' },
-      { value: 'bbtech', label: 'BBTech' },
-      { value: 'english', label: 'English' },
-      { value: 'bba', label: 'BBA' }
-    ],
-    ownDepartments: [
-      { value: 'none', label: 'Prefer not to say' },
-      { value: 'cse', label: 'CSE' },
-      { value: 'eee', label: 'EEE' },
-      { value: 'pharmacy', label: 'Pharmacy' },
-      { value: 'bbtech', label: 'BBTech' },
-      { value: 'english', label: 'English' },
-      { value: 'bba', label: 'BBA' }
-    ],
     strikeLimit: 3,
     muteMs: 300000,
     historyLimit: 10,
@@ -66,8 +47,6 @@
       turnstileEnabled: DEFAULT_CONFIG.turnstileEnabled,
       turnstileSiteKey: DEFAULT_CONFIG.turnstileSiteKey,
       maxMessageLength: DEFAULT_CONFIG.maxMessageLength,
-      departments: DEFAULT_CONFIG.departments.slice(),
-      ownDepartments: DEFAULT_CONFIG.ownDepartments.slice(),
       strikeLimit: DEFAULT_CONFIG.strikeLimit,
       muteMs: DEFAULT_CONFIG.muteMs,
       historyLimit: DEFAULT_CONFIG.historyLimit,
@@ -80,13 +59,10 @@
     configLoaded: false,
     connected: false,
     config: cloneDefaults(),
-    labels: new Map(),
     socket: null,
     onlineCount: null,
 
-    // Gate / preferences
-    preferDept: 'any',
-    ownDept: 'none',
+    // Gate
     agreed: false,
     joining: false,
     joinTimer: null,
@@ -108,7 +84,6 @@
     nextConfirming: false,
     nextConfirmTimer: null,
     nextTimeout: null,
-    partnerDept: null,
     pendingSend: null,
     sendInFlight: false,
     warningTimer: null,
@@ -140,24 +115,6 @@
     }
   }
 
-  function deptLabel(value) {
-    if (state.labels.has(value)) return state.labels.get(value);
-    return typeof value === 'string' && value ? value : '';
-  }
-
-  function normalizeDepartments(list, fallback) {
-    if (!Array.isArray(list)) return fallback.slice();
-    var cleaned = [];
-    for (var i = 0; i < list.length; i += 1) {
-      var item = list[i];
-      if (!item || typeof item.value !== 'string' || typeof item.label !== 'string') continue;
-      if (!/^[a-z0-9_-]{1,24}$/i.test(item.value)) continue;
-      if (cleaned.some(function (entry) { return entry.value === item.value; })) continue;
-      cleaned.push({ value: item.value, label: item.label.slice(0, 40) });
-    }
-    return cleaned.length > 0 ? cleaned : fallback.slice();
-  }
-
   function mergeConfig(raw) {
     var base = cloneDefaults();
     if (!raw || typeof raw !== 'object') return base;
@@ -171,9 +128,6 @@
     var maxLen = Number(raw.maxMessageLength);
     if (Number.isFinite(maxLen) && maxLen >= 50 && maxLen <= 4000) base.maxMessageLength = Math.floor(maxLen);
 
-    base.departments = normalizeDepartments(raw.departments, DEFAULT_CONFIG.departments);
-    base.ownDepartments = normalizeDepartments(raw.ownDepartments, DEFAULT_CONFIG.ownDepartments);
-
     var strikeLimit = Number(raw.strikeLimit);
     if (Number.isFinite(strikeLimit) && strikeLimit >= 1 && strikeLimit <= 20) base.strikeLimit = Math.floor(strikeLimit);
 
@@ -185,10 +139,6 @@
 
     var reportTtlMs = Number(raw.reportTtlMs);
     if (Number.isFinite(reportTtlMs) && reportTtlMs >= 1000) base.reportTtlMs = Math.floor(reportTtlMs);
-
-    // Keep the saved choices valid if the server offers a different list.
-    if (!base.departments.some(function (d) { return d.value === state.preferDept; })) state.preferDept = base.departments[0].value;
-    if (!base.ownDepartments.some(function (d) { return d.value === state.ownDept; })) state.ownDept = base.ownDepartments[0].value;
 
     return base;
   }
@@ -326,15 +276,10 @@
   }
 
   // -------------------------------------------------------------------------
-  // Config / department rendering
+  // Config
   // -------------------------------------------------------------------------
 
   function applyConfigToUi() {
-    state.labels = new Map();
-    state.config.departments.concat(state.config.ownDepartments).forEach(function (dept) {
-      if (!state.labels.has(dept.value)) state.labels.set(dept.value, dept.label);
-    });
-
     // Codepoint counting + truncation happens in JS (onInputChanged). The native
     // maxlength attribute counts UTF-16 units and would cut emoji messages short.
     var input = $('message-input');
@@ -347,42 +292,6 @@
 
     var wrap = $('turnstile-wrap');
     if (wrap) wrap.hidden = !(state.config.turnstileEnabled && state.config.turnstileSiteKey);
-  }
-
-  function renderDepartmentOptions() {
-    var grid = document.querySelector('.chip-grid');
-    if (grid) {
-      grid.replaceChildren();
-      state.config.departments.forEach(function (dept) {
-        var label = document.createElement('label');
-        label.className = 'dept-chip';
-
-        var radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'preferDept';
-        radio.value = dept.value;
-        radio.checked = dept.value === state.preferDept;
-
-        var span = document.createElement('span');
-        span.textContent = dept.label;
-
-        label.append(radio, span);
-        grid.append(label);
-      });
-    }
-
-    var select = $('own-dept');
-    if (select) {
-      select.replaceChildren();
-      state.config.ownDepartments.forEach(function (dept) {
-        var option = document.createElement('option');
-        option.value = dept.value;
-        option.textContent = dept.label;
-        option.selected = dept.value === state.ownDept;
-        select.append(option);
-      });
-      select.value = state.ownDept;
-    }
   }
 
   function loadConfig() {
@@ -401,7 +310,6 @@
       .then(function () {
         state.configLoaded = true;
         applyConfigToUi();
-        renderDepartmentOptions();
         syncGateState();
         updateLandingState();
       });
@@ -549,15 +457,6 @@
     start.textContent = state.joining ? 'Please wait…' : 'Start chatting';
   }
 
-  function readPreferDept() {
-    var checked = document.querySelector('input[name="preferDept"]:checked');
-    var value = checked ? checked.value : state.preferDept;
-    if (!state.config.departments.some(function (d) { return d.value === value; })) {
-      value = state.config.departments[0].value;
-    }
-    return value;
-  }
-
   function enterGate() {
     clearGateError();
     showScreen('gate');
@@ -592,17 +491,11 @@
 
     clearGateError();
 
-    var preferDept = readPreferDept();
-    var ownSelect = $('own-dept');
-    var ownDept = ownSelect ? ownSelect.value : 'none';
-    if (!state.config.ownDepartments.some(function (d) { return d.value === ownDept; })) ownDept = 'none';
-
-    state.preferDept = preferDept;
-    state.ownDept = ownDept;
     state.joining = true;
     syncGateState();
 
-    var payload = { preferDept: preferDept, ownDept: ownDept };
+    // Matching is a plain FIFO queue: no matching filters are sent.
+    var payload = {};
     if (state.config.turnstileEnabled) payload.turnstileToken = state.turnstile.token || '';
 
     state.socket.emit('queue:join', payload);
@@ -618,17 +511,6 @@
   // -------------------------------------------------------------------------
   // Searching
   // -------------------------------------------------------------------------
-
-  function renderSearchingDetail(payload) {
-    var preferDept = payload && typeof payload.preferDept === 'string' ? payload.preferDept : state.preferDept;
-    var ownDept = payload && typeof payload.ownDept === 'string' ? payload.ownDept : state.ownDept;
-    var parts = ['Looking for: ' + deptLabel(preferDept)];
-    if (ownDept && ownDept !== 'none') parts.push('You: ' + deptLabel(ownDept));
-    var position = Number(payload && payload.position);
-    if (Number.isFinite(position) && position > 1) parts.push('#' + Math.floor(position) + ' in line');
-    var el = $('searching-detail');
-    if (el) el.textContent = parts.join(' · ');
-  }
 
   function resetCancelButton() {
     var cancel = $('cancel-search');
@@ -648,12 +530,6 @@
       closeDialog($('report-dialog'));
       cleanupChatUi();
     }
-
-    renderSearchingDetail(data);
-    state.searchInfo = {
-      preferDept: state.preferDept,
-      ownDept: state.ownDept
-    };
 
     var noticeEl = $('searching-notice');
     var notice = typeof data.notice === 'string' ? data.notice : '';
@@ -875,11 +751,6 @@
     if (messages) messages.replaceChildren();
     var intro = $('chat-intro');
     if (intro) intro.textContent = 'You are now chatting with a stranger. Say hi!';
-    var deptWrap = $('chat-dept-wrap');
-    var deptEl = $('chat-dept');
-    if (deptEl) deptEl.textContent = '';
-    if (deptWrap) deptWrap.hidden = true;
-    state.partnerDept = null;
 
     var input = $('message-input');
     if (input) {
@@ -899,19 +770,14 @@
     resizeTextarea();
   }
 
-  function onMatchFound(payload) {
-    var data = payload && typeof payload === 'object' ? payload : {};
+  function onMatchFound() {
     finishJoining();
     clearNextTimeout();
     resetNextConfirm();
     state.leaving = false;
     resetReportButton();
 
-    var partner = data.partner && typeof data.partner === 'object' ? data.partner : {};
-    var partnerDept = typeof partner.department === 'string' && partner.department ? partner.department : null;
-
     state.inChat = true;
-    state.partnerDept = partnerDept;
     state.pendingSend = null;
     state.sendInFlight = false;
 
@@ -923,16 +789,6 @@
 
     var intro = $('chat-intro');
     if (intro) intro.textContent = 'You are now chatting with a stranger. Say hi!';
-
-    var deptWrap = $('chat-dept-wrap');
-    var deptEl = $('chat-dept');
-    if (partnerDept) {
-      if (deptEl) deptEl.textContent = deptLabel(partnerDept);
-      if (deptWrap) deptWrap.hidden = false;
-    } else {
-      if (deptEl) deptEl.textContent = '';
-      if (deptWrap) deptWrap.hidden = true;
-    }
 
     setComposerEnabled(true);
     showScreen('chat');
@@ -1548,13 +1404,9 @@
       var target = event.target;
       if (!target) return;
 
-      if (target.name === 'preferDept' && target.checked) {
-        state.preferDept = target.value;
-      } else if (target.id === 'agree-check') {
+      if (target.id === 'agree-check') {
         state.agreed = Boolean(target.checked);
         if (state.agreed) clearGateError();
-      } else if (target.id === 'own-dept') {
-        state.ownDept = target.value;
       }
       syncGateState();
     });
@@ -1659,7 +1511,6 @@
     state.agreed = false;
 
     applyConfigToUi();
-    renderDepartmentOptions();
     bindEvents();
     cleanupChatUi();
     resetCancelButton();

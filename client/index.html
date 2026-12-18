@@ -137,63 +137,6 @@
         </p>
 
         <form id="gate-form" class="gate-form" novalidate>
-          <div class="card field-card">
-            <fieldset class="field-group">
-              <legend class="field-label">Who do you want to meet?</legend>
-              <div class="chip-grid">
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="any" checked>
-                  <span>Any Dept</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="cse">
-                  <span>CSE</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="eee">
-                  <span>EEE</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="pharmacy">
-                  <span>Pharmacy</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="bbtech">
-                  <span>BBTech</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="english">
-                  <span>English</span>
-                </label>
-                <label class="dept-chip">
-                  <input type="radio" name="preferDept" value="bba">
-                  <span>BBA</span>
-                </label>
-              </div>
-              <p class="field-hint">
-                Matching is mutual: you meet someone whose department fits your choice, and whose choice fits yours.
-              </p>
-            </fieldset>
-          </div>
-
-          <div class="card field-card">
-            <label class="field-label" for="own-dept">Your department <span>(optional)</span></label>
-            <div class="select-wrap">
-              <select id="own-dept" name="ownDept">
-                <option value="none" selected>Prefer not to say</option>
-                <option value="cse">CSE</option>
-                <option value="eee">EEE</option>
-                <option value="pharmacy">Pharmacy</option>
-                <option value="bbtech">BBTech</option>
-                <option value="english">English</option>
-                <option value="bba">BBA</option>
-              </select>
-            </div>
-            <p class="field-hint">
-              Optional, but sharing it helps people who chose a specific department find you. It only appears as a small label while you chat.
-            </p>
-          </div>
-
           <div id="turnstile-wrap" class="turnstile-wrap" hidden>
             <div id="turnstile-container" class="turnstile-container"></div>
             <p id="turnstile-hint" class="field-hint turnstile-hint">Quick human check before matching. Powered by Cloudflare Turnstile.</p>
@@ -234,7 +177,6 @@
 
         <p class="eyebrow">One-on-one · Text only</p>
         <h2 id="searching-title">Looking for a USTC stranger…</h2>
-        <p id="searching-detail" class="searching-detail">Looking for: Any Dept</p>
         <p id="searching-notice" class="notice-box" role="status" hidden></p>
 
         <ul class="searching-tips">
@@ -268,10 +210,6 @@
               <p class="chat-meta">
                 <span class="live-dot" aria-hidden="true"></span>
                 <span id="chat-online">Connecting…</span>
-                <span id="chat-dept-wrap" hidden>
-                  <span class="meta-sep" aria-hidden="true">·</span>
-                  <span id="chat-dept" class="dept-tag"></span>
-                </span>
               </p>
             </div>
           </div>
@@ -381,8 +319,8 @@
           Report received. Thanks for helping keep USTC Strangers safe. You’ve left the chat.
         </p>
         <p class="fine-print fine-print--center">
-          Only this chat’s recent messages, department labels, temporary session IDs and the time
-          were saved for review. The other person was not told about your report.
+          Only this chat’s recent messages, both temporary session IDs and the time were saved
+          for review. The other person was not told about your report.
         </p>
         <div class="status-actions">
           <button type="button" id="reported-home" class="btn btn-primary">Back to home</button>
@@ -468,10 +406,9 @@
 
         <h3>While you chat</h3>
         <p>Your messages pass through the chat server so they can be delivered and checked against the rules. Each live chat keeps a rolling buffer of its last few messages in server memory only, so that a Report can include recent context. This buffer is discarded the moment the chat ends — when either person presses Next, leaves, is disconnected, or is removed for breaking the rules.</p>
-        <p>Your selected department and whether you shared your own department are held in memory for matching and shown only as a small label to your chat partner.</p>
 
         <h3>Reports</h3>
-        <p>A report snapshot is created only when someone explicitly confirms Report. It contains the last five to ten messages from that chat, department labels, the temporary session IDs of both participants, the time of the report and when it expires. Reports are kept in server memory for a limited time (24 hours by default), are visible only to an administrator with the secret admin token, and are automatically deleted. No IP address, browser fingerprint or real name is added to the snapshot. Reports may disappear earlier if the server restarts.</p>
+        <p>A report snapshot is created only when someone explicitly confirms Report. It contains the last five to ten messages from that chat, the temporary session IDs of both participants, the time of the report and when it expires. Reports are kept in server memory for a limited time (24 hours by default), are visible only to an administrator with the secret admin token, and are automatically deleted. No IP address, browser fingerprint or real name is added to the snapshot. Reports may disappear earlier if the server restarts.</p>
 
         <h3>Technical data and security</h3>
         <p>Like almost any website, the hosting providers (for example Render, Vercel or Netlify) and Cloudflare may process basic technical data such as IP addresses, timestamps and request headers to deliver the service and protect it from abuse. Those providers operate under their own privacy policies. We use short-lived in-memory rate limits and moderation strikes tied to a connection, not to a stored profile.</p>
@@ -483,7 +420,7 @@
         <p>USTC Strangers is for people aged 18 and over. If you are under 18, do not use it.</p>
 
         <h3>Your choices</h3>
-        <p>You can use the service without sharing your department, leave any chat at any time, and close the tab to end your session immediately. To ask a question about a report or this policy, contact the maintainer of the deployment you are using.</p>
+        <p>You can leave any chat at any time and close the tab to end your session immediately. To ask a question about a report or this policy, contact the maintainer of the deployment you are using.</p>
       </div>
     </div>
   </dialog>
@@ -502,7 +439,7 @@
         <p>If someone is breaking the rules, send us a snapshot for review. This ends the chat for you.</p>
         <ul class="report-points">
           <li>The last few messages from this chat (up to <span id="report-history-label">10</span>)</li>
-          <li>Department labels and both temporary session IDs</li>
+          <li>Both temporary session IDs</li>
           <li>The time of the report</li>
         </ul>
         <p class="report-retention">Saved in memory for up to <span id="report-ttl-label">24 hours</span>, then deleted automatically. The other person is not told about your report.</p>

@@ -39,8 +39,8 @@ class ReportStore {
 
   /**
    * @param {{
-   *   reporter: { sessionId: string, department: string|null },
-   *   reported: { sessionId: string, department: string|null },
+   *   reporter: { sessionId: string },
+   *   reported: { sessionId: string },
    *   recentMessages: Array<{ role: 'reporter'|'stranger', text: string, at: string }>
    * }} input
    */
@@ -56,12 +56,10 @@ class ReportStore {
       createdAt: new Date(createdAtMs).toISOString(),
       expiresAt: new Date(createdAtMs + this.ttlMs).toISOString(),
       reporter: {
-        sessionId: input.reporter.sessionId,
-        department: input.reporter.department || null
+        sessionId: input.reporter.sessionId
       },
       reported: {
-        sessionId: input.reported.sessionId,
-        department: input.reported.department || null
+        sessionId: input.reported.sessionId
       },
       recentMessages: (input.recentMessages || []).slice(-10).map((message) => ({
         role: message.role,

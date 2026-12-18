@@ -117,8 +117,8 @@ function createTestClient(baseUrl, options = {}) {
       .map((item) => item.payload);
   }
 
-  function join(preferDept = 'any', ownDept = 'none', extra = {}) {
-    socket.emit('queue:join', { preferDept, ownDept, ...extra });
+  function join(extra = {}) {
+    socket.emit('queue:join', { ...extra });
   }
 
   function close() {

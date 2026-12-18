@@ -103,10 +103,8 @@ test('HTTP: static frontend, config, health, security headers and CORS', async (
   assert.equal(publicConfig.strikeLimit, 3);
   assert.equal(publicConfig.historyLimit, 10);
   assert.equal(publicConfig.reportTtlMs, 60000);
-  assert.deepEqual(
-    publicConfig.departments.map((d) => d.value),
-    ['any', 'cse', 'eee', 'pharmacy', 'bbtech', 'english', 'bba']
-  );
+  assert.equal('departments' in publicConfig, false);
+  assert.equal('ownDepartments' in publicConfig, false);
   assert.equal(JSON.stringify(publicConfig).includes('ADMIN_TOKEN'), false);
   assert.equal(JSON.stringify(publicConfig).includes('test-admin-token'), false);
 
@@ -201,28 +199,26 @@ test('Socket.IO: disallowed origins are rejected before connecting', async () =>
   });
 });
 
-test('Matching is mutual and department-aware; messages are forwarded only after moderation', async () => {
+test('Matching is plain FIFO with no department filter; messages are forwarded only after moderation', async () => {
   reportStore.clear();
   const a = createTestClient(baseUrl);
   const b = createTestClient(baseUrl);
   try {
     await connectAll(a, b);
 
-    a.join('cse', 'eee');
+    a.join();
     const waitingA = await a.waitFor('queue:waiting');
-    assert.equal(waitingA.preferDept, 'cse');
-    assert.equal(waitingA.ownDept, 'eee');
     assert.equal(waitingA.reason, 'initial');
     assert.equal(waitingA.position, 1);
+    assert.equal(waitingA.preferDept, undefined);
+    assert.equal(waitingA.ownDept, undefined);
 
-    b.join('eee', 'cse');
+    // Even if an old client still sends department fields, they are ignored:
+    // any two waiting users are paired immediately.
+    b.join({ preferDept: 'cse', ownDept: 'none' });
     const [matchA, matchB] = await Promise.all([a.waitFor('match:found'), b.waitFor('match:found')]);
-    assert.equal(matchA.partner.department, 'cse');
-    assert.equal(matchA.you.department, 'eee');
-    assert.equal(matchA.you.preferDept, 'cse');
-    assert.equal(matchB.partner.department, 'eee');
-    assert.equal(matchB.you.department, 'cse');
-    assert.equal(matchB.you.preferDept, 'eee');
+    assert.deepEqual(Object.keys(matchA), ['startedAt']);
+    assert.deepEqual(Object.keys(matchB), ['startedAt']);
     assert.match(matchA.startedAt, /^\d{4}-\d{2}-\d{2}T/);
     assert.equal(matchmaker.getStats().activeRooms, 1);
 
@@ -281,14 +277,14 @@ test('Matching is mutual and department-aware; messages are forwarded only after
     assert.ok(muted.mutedUntil > Date.now());
     assert.equal(requeuedB.reason, 'partner_left');
     assert.match(requeuedB.notice, /left/i);
-    assert.equal(requeuedB.preferDept, 'eee');
-    assert.equal(requeuedB.ownDept, 'cse');
+    assert.equal(requeuedB.preferDept, undefined);
+    assert.equal(requeuedB.ownDept, undefined);
     assert.equal(matchmaker.getStats().activeRooms, 0);
     assert.equal(matchmaker.isInRoom(a.socket.id), false);
     assert.equal(matchmaker.isInRoom(b.socket.id), false);
 
     // While muted the socket cannot join the queue.
-    a.join('cse', 'eee');
+    a.join();
     const muteError = await a.waitFor('app:error');
     assert.equal(muteError.code, 'MUTED');
     assert.ok(muteError.retryAfterMs > 0);
@@ -296,7 +292,7 @@ test('Matching is mutual and department-aware; messages are forwarded only after
     // After the mute expires the user can join again, but the previous partner
     // is still waiting with lastPartnerId set, so they are NOT re-paired.
     await delay(1150);
-    a.join('cse', 'eee');
+    a.join();
     const waitingAgain = await a.waitFor('queue:waiting');
     assert.equal(waitingAgain.reason, 'initial');
     assert.equal(matchmaker.getStats().activeRooms, 0);
@@ -319,9 +315,9 @@ test('Next requeues the displaced partner first and does not instantly re-pair t
   try {
     await connectAll(c, d);
 
-    c.join('any', 'none');
+    c.join();
     await c.waitFor('queue:waiting');
-    d.join('any', 'none');
+    d.join();
     await Promise.all([c.waitFor('match:found'), d.waitFor('match:found')]);
 
     // First click is only a confirm in the UI; the event itself is "chat:next".
@@ -349,9 +345,9 @@ test('Next requeues the displaced partner first and does not instantly re-pair t
 
     // A fresh join from both sides (no lastPartnerId sent by the client) pairs
     // them again: re-entering the queue resets the avoidance.
-    c.join('any', 'none');
+    c.join();
     await c.waitFor('queue:waiting');
-    d.join('any', 'none');
+    d.join();
     await Promise.all([c.waitFor('match:found'), d.waitFor('match:found')]);
 
     // Leave ends the chat for the leaver and quietly requeues the partner.
@@ -365,7 +361,7 @@ test('Next requeues the displaced partner first and does not instantly re-pair t
     assert.equal(matchmaker.getStats().activeRooms, 0);
 
     // The partner who was requeued cannot be re-paired with the user who left.
-    c.join('any', 'none');
+    c.join();
     await c.waitFor('queue:waiting');
     await delay(60);
     assert.equal(matchmaker.getStats().activeRooms, 0);
@@ -386,9 +382,9 @@ test('Partner disconnect ends the room and requeues the other user', async () =>
   const f = createTestClient(baseUrl);
   try {
     await connectAll(e, f);
-    e.join('any', 'none');
+    e.join();
     await e.waitFor('queue:waiting');
-    f.join('any', 'none');
+    f.join();
     await Promise.all([e.waitFor('match:found'), f.waitFor('match:found')]);
 
     f.close();
@@ -409,9 +405,9 @@ test('Report is snapshot-only, ends the chat, quietly requeues the reported user
   const f = createTestClient(baseUrl);
   try {
     await connectAll(e, f);
-    e.join('cse', 'eee');
+    e.join();
     await e.waitFor('queue:waiting');
-    f.join('eee', 'cse');
+    f.join();
     await Promise.all([e.waitFor('match:found'), f.waitFor('match:found')]);
 
     e.socket.emit('chat:message', { text: 'first message' });
@@ -447,10 +443,8 @@ test('Report is snapshot-only, ends the chat, quietly requeues the reported user
     assert.equal(body.count, 1);
     const report = body.reports[0];
     assert.equal(report.id, reported.reportId);
-    assert.equal(report.reporter.sessionId, e.socket.id);
-    assert.equal(report.reporter.department, 'eee');
-    assert.equal(report.reported.sessionId, f.socket.id);
-    assert.equal(report.reported.department, 'cse');
+    assert.deepEqual(report.reporter, { sessionId: e.socket.id });
+    assert.deepEqual(report.reported, { sessionId: f.socket.id });
     assert.equal(report.recentMessages.length, 2);
     assert.deepEqual(report.recentMessages.map((m) => ({ role: m.role, text: m.text })), [
       { role: 'reporter', text: 'first message' },
@@ -473,9 +467,9 @@ test('Rate limiting drops bursts without forwarding; length/empty errors do not 
   const h = createTestClient(baseUrl);
   try {
     await connectAll(g, h);
-    g.join('any', 'none');
+    g.join();
     await g.waitFor('queue:waiting');
-    h.join('any', 'none');
+    h.join();
     await Promise.all([g.waitFor('match:found'), h.waitFor('match:found')]);
 
     for (let i = 1; i <= 6; i += 1) {
@@ -498,9 +492,9 @@ test('Rate limiting drops bursts without forwarding; length/empty errors do not 
     const j = createTestClient(baseUrl);
     try {
       await connectAll(i, j);
-      i.join('any', 'none');
+      i.join();
       await i.waitFor('queue:waiting');
-      j.join('any', 'none');
+      j.join();
       await Promise.all([i.waitFor('match:found'), j.waitFor('match:found')]);
 
       i.socket.emit('chat:message', { text: 'a'.repeat(501) });
@@ -555,24 +549,18 @@ test('Invalid payloads and out-of-state actions return app:error without crashin
     const e5 = await client.waitFor('app:error');
     assert.equal(e5.code, 'NOT_WAITING');
 
-    client.socket.emit('queue:join', { preferDept: 'math', ownDept: 'none' });
-    const e6 = await client.waitFor('app:error');
-    assert.equal(e6.code, 'INVALID_DEPARTMENT');
-
-    client.socket.emit('queue:join', { preferDept: 'any', ownDept: 'any' });
-    const e7 = await client.waitFor('app:error');
-    assert.equal(e7.code, 'INVALID_DEPARTMENT');
-
     client.socket.emit('queue:join', 'garbage');
-    // Garbage payload falls back to any/any and waits in the queue.
+    // A malformed payload is ignored and the socket simply waits in the queue.
     const waiting = await client.waitFor('queue:waiting');
-    assert.equal(waiting.preferDept, 'any');
-    assert.equal(waiting.ownDept, 'none');
+    assert.equal(waiting.reason, 'initial');
+    assert.equal(waiting.position, 1);
+    assert.equal(waiting.preferDept, undefined);
+    assert.equal(waiting.ownDept, undefined);
 
     // Joining twice is rejected.
-    client.join('any', 'none');
-    const e8 = await client.waitFor('app:error');
-    assert.equal(e8.code, 'ALREADY_WAITING');
+    client.join();
+    const e6 = await client.waitFor('app:error');
+    assert.equal(e6.code, 'ALREADY_WAITING');
 
     // Private message payloads cannot reach another socket.
     client.socket.emit('queue:leave');

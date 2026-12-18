@@ -1,6 +1,6 @@
 # USTC Strangers
 
-A no-signup, text-only, one-on-one random chat for USTC students. Dark, minimalist UI, department-aware FIFO matching, server-side moderation, 3-strike temporary mutes, explicit-only report snapshots, and zero chat history.
+A no-signup, text-only, one-on-one random chat for USTC students. Dark, minimalist UI, plain FIFO matching, server-side moderation, 3-strike temporary mutes, explicit-only report snapshots, and zero chat history.
 
 > Student-run project. Not an official University of Science and Technology Chittagong (USTC) service and not endorsed by the university. You must be 18 or older to use it.
 
@@ -8,14 +8,14 @@ A no-signup, text-only, one-on-one random chat for USTC students. Dark, minimali
 
 ## 1. What's included
 
-- **Landing, rules gate and chat flows** — "USTC Strangers" hero card with live online count and zero-history badge, "Before you start" rules + mutual department selector + optional own department + mandatory 18+/Terms/Privacy checkbox, searching radar, chat with "Chatting with a stranger" top bar, 3-dot Report/Leave menu, and a composer with a two-step **Next → Sure?** button.
+- **Landing, rules gate and chat flows** — "USTC Strangers" hero card with live online count and zero-history badge, "Before you start" rules + mandatory 18+/Terms/Privacy checkbox, searching radar, chat with "Chatting with a stranger" top bar, 3-dot Report/Leave menu, and a composer with a two-step **Next → Sure?** button.
 - **No accounts, no database** — users are a random Socket.IO session ID while their tab is connected. Nothing is written to disk.
-- **Mutual department matching** — prefers Any Dept, CSE, EEE, Pharmacy, BBTech, English or BBA; optional own department. A pair is made only when both people's choices fit each other. FIFO among compatible waiting users.
+- **Plain FIFO matching** — no filters or preferences. The first person waiting is paired immediately with the next person who joins the queue.
 - **Clean room lifecycle** — rooms exist only in memory and are torn down immediately on Next, Leave, Report, mute, disconnect or server shutdown. The displaced user is requeued first (oldest position) and never instantly re-paired with the person who left/skipped.
 - **Server-side moderation** — every message is checked before it is forwarded or stored: Bangladeshi phone numbers in any common format (including Bengali digits and separators), URLs/domains/emails/social handles/contact keywords, and editable English/Bangla/Banglish profanity, slurs and sexual-content lists. Leetspeak, zero-width characters, spacing/punctuation tricks and repeated letters are normalised. Blocked messages are never delivered.
 - **3-strike temporary mute (configurable)** — a polite warning first, then strikes; the third strike removes the rule-breaker from the room, mutes that socket for a configurable duration (default 5 minutes) and quietly requeues the partner. Blocked messages are not counted as strikes for format errors like "too long" or "empty".
 - **Safety controls** — XSS-safe rendering (`textContent` only for messages and server data), strict CSP, per-socket token-bucket rate limits, 10 KB socket event cap, 500-character message cap, origin allow-list, Helmet security headers, no optimistic echo, optional Cloudflare Turnstile human check, and token-protected in-memory report review.
-- **Reports on explicit action only** — pressing **Report** and confirming saves a snapshot of the last 5–10 messages, department labels, both temporary session IDs and the report time, in memory only (default TTL 24 h, cap 500). The reported user is not told; they are simply requeued.
+- **Reports on explicit action only** — pressing **Report** and confirming saves a snapshot of the last 5–10 messages, both temporary session IDs and the report time, in memory only (default TTL 24 h, cap 500). The reported user is not told; they are simply requeued.
 - **Real Terms of Use and Privacy Policy** — built-in dialogs that explain data handling in plain language.
 - **Fully responsive** — mobile-first layout with a compact chat topbar/composer and desktop layout, plus reduced-motion support.
 
@@ -35,14 +35,13 @@ ustc-strangers/
 │       └── socket.io.min.js    # Bundled Socket.IO 4.8 browser client (no CDN required)
 ├── server/
 │   ├── index.js                # Express + Socket.IO server, config, CORS/CSP, rate limits, handlers
-│   ├── matchmaker.js           # Department-aware FIFO queue + transient rooms/history
+│   ├── matchmaker.js           # Plain FIFO queue + transient rooms/history
 │   ├── moderation.js           # Normalisation, phone/link detection, profanity matcher
 │   ├── blocklists.js           # Editable contact keywords + EN/Bangla/Banglish lists
-│   ├── reportStore.js          # In-memory TTL/capped report snapshots
-│   └── constants.js            # Canonical department values/labels
+│   └── reportStore.js          # In-memory TTL/capped report snapshots
 ├── tests/
 │   ├── moderation.test.js      # Unit tests for moderation (16 tests)
-│   ├── matchmaker.test.js      # Matching, FIFO, compatibility, teardown tests
+│   ├── matchmaker.test.js      # FIFO, recent-partner avoidance, teardown tests
 │   ├── reportStore.test.js     # TTL, cap, snapshot shape tests
 │   ├── integration.test.js     # HTTP API + Socket.IO end-to-end flows
 │   ├── turnstile.test.js       # Turnstile hook with a stubbed Cloudflare endpoint
@@ -83,7 +82,7 @@ cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
 npm start
 ```
 
-Open **http://localhost:3000** in two browser tabs or two different browsers. Pick CSE + own department EEE in one tab, EEE + own department CSE in the other, tick the age/rules box in both, and press **Start chatting** to get matched.
+Open **http://localhost:3000** in two browser tabs or two different browsers. Tick the age/rules box in both and press **Start chatting** to get matched.
 
 - `npm run dev` starts with Node's built-in `--watch` (Node 18.11+), restarting on server file changes.
 - Health check: `http://localhost:3000/healthz`
@@ -95,7 +94,7 @@ Open **http://localhost:3000** in two browser tabs or two different browsers. Pi
 
 | Flow | How to test |
 | --- | --- |
-| Match | Two tabs, compatible departments & own departments, both press Start chatting. |
+| Match | Two tabs, both tick the age/rules box and press Start chatting. |
 | Moderation | Send a Bangladeshi mobile number, a link/social handle, or a slur from `server/blocklists.js`. The sender sees "Message not sent · Strike x of 3"; the other tab receives nothing. |
 | Mute | Send three rule-breaking messages. Third strike shows the muted countdown; the partner is quietly requeued. |
 | Next | First press shows coral **Sure?**; it reverts after 3 seconds. Press again within 3 seconds to skip. Both users are requeued; they are not instantly re-paired. |
@@ -142,11 +141,11 @@ npm test
 Uses Node's built-in test runner (`node --test`). At the time of writing there are **53 tests** across 6 files covering:
 
 - moderation normalisation, phone formats (English and Bengali digits, separators), links/domains/social handles, leetspeak/spacing obfuscation, Bangla and Banglish lists, false-positive guards (`class`, `grass`, `pass`, code abbreviations), 500-char limit, empty/non-string input, and plain-text preservation;
-- matchmaker FIFO order, mutual department compatibility, department validation, previous-partner avoidance, requeue fairness, room teardown and transient history limits;
+- matchmaker FIFO order, plain matching that ignores legacy filter fields, previous-partner avoidance, requeue fairness, room teardown and transient history limits;
 - report store TTL, cap eviction, newest-first listing and defensive copies;
 - end-to-end HTTP + Socket.IO: static assets, security headers, CORS with hostile vs. localhost origins, admin auth (including 403 for hostile origins), disallowed socket origins, match + message forwarding, blocked messages not forwarded, 3-strike mute + partner requeue, mute persistence on the socket, Next/Leave/disconnect/Report flows, admin report snapshot contents, rate limiting and non-strike validation errors;
 - Turnstile hook (disabled unless both keys are set; verification once per socket; missing/invalid tokens rejected) with `global.fetch` stubbed so no real Cloudflare or internet access is required;
-- static checks that the client never uses HTML injection sinks and has no inline scripts/styles/handlers.
+- static checks that the client never uses HTML injection sinks, has no inline scripts/styles/handlers, and contains no department-matching UI or state.
 
 The integration tests start the server on an ephemeral port inside the test process; no server needs to be running first.
 
@@ -156,11 +155,10 @@ The integration tests start the server on an ephemeral port inside the test proc
 
 Implemented in `server/matchmaker.js`:
 
-- A waiting user is `{ socketId, preferDept, ownDept, joinedAt, lastPartnerId }`.
-- **Mutual compatibility:** `A` wants `B` when `A.preferDept === 'any'` or (`B.ownDept !== 'none'` and `A.preferDept === B.ownDept`); `B` wants `A` symmetrically. A pair is created only if both directions are true.
-- **FIFO:** when a user joins, the oldest waiting compatible candidate is chosen (incompatible older users are skipped, not dropped).
-- **No instant re-pairing:** when `Next` or a partner leaving/Report/disconnect requeues someone, the requeued entry carries `lastPartnerId` pointing at the old partner. `canMatch` rejects the pair while that link is present in either direction. A third user breaks the tie, or re-entering the queue fresh resets the link.
-- **Next fairness:** on `chat:next`, the displaced stranger is requeued **first** with `reason: 'partner_left'`, then the skipper requeues with `reason: 'next'`. If a compatible third person is already waiting, the displaced partner gets the first chance at them.
+- A waiting user is `{ socketId, joinedAt, lastPartnerId }`. There are no filters or preferences; any two distinct waiting users match.
+- **FIFO:** when a user joins, they are paired immediately with the oldest waiting user that is not their recent partner. The queue array is the single source of order.
+- **No instant re-pairing:** when `Next` or a partner leaving/Report/disconnect requeues someone, the requeued entry carries `lastPartnerId` pointing at the old partner. `canMatch` rejects that pair while the link is present in either direction. A third user breaks the tie, or re-entering the queue fresh (no `lastPartnerId`) resets the link.
+- **Next fairness:** on `chat:next`, the displaced stranger is requeued **first** with `reason: 'partner_left'`, then the skipper requeues with `reason: 'next'`. If a third person is already waiting, the displaced partner gets the first chance at them.
 - **Rooms:** created with a random UUID, two user entries, creation time and a rolling `messages` array capped at `HISTORY_LIMIT`. `teardownRoom(socketId)` immediately deletes the room from both maps and returns `{ room, leaver, partner }` so callers can snapshot or requeue before dropping it. Messages are kept only in memory and only while the room is alive.
 
 ---
@@ -207,7 +205,7 @@ module.exports = {
 - **Online count** is the number of currently connected sockets (tabs/windows), not unique people.
 - **Reports** are created only when a user opens the 3-dot menu, chooses **Report**, and confirms **Report & leave chat**. The snapshot contains:
   - `id`, `createdAt`, `expiresAt`
-  - `reporter` and `reported`: `{ sessionId, department }` (department is the own-department label they chose, or `null`)
+  - `reporter` and `reported`: `{ sessionId }`
   - `recentMessages`: last up to 10 messages from that live room, each `{ role: 'reporter' | 'stranger', text, at }`
 - Reports are stored in process memory only (`server/reportStore.js`), expire after `REPORT_TTL_MS`, and are capped at `REPORT_MAX`. No IP address, browser fingerprint, or real name is added. Reports disappear on server restart/redeploy.
 - **Admin review:** set `ADMIN_TOKEN` and call:
@@ -234,7 +232,7 @@ The server is authoritative for everything. Clients never echo their own message
 
 | Event | Payload | Meaning |
 | --- | --- | --- |
-| `queue:join` | `{ preferDept, ownDept, turnstileToken? }` | Join the queue. `preferDept`: `any`/`cse`/`eee`/`pharmacy`/`bbtech`/`english`/`bba`; `ownDept`: `none` or a department. |
+| `queue:join` | `{ turnstileToken? }` | Join the queue. No filters are sent; the payload may be empty (or omitted) when Turnstile is disabled. |
 | `queue:leave` | — | Cancel while waiting. |
 | `chat:next` | — | Skip current stranger (after the UI's two-step confirm). |
 | `chat:leave` | — | Leave chat and go offline from matching. |
@@ -246,15 +244,15 @@ The server is authoritative for everything. Clients never echo their own message
 | Event | Payload |
 | --- | --- |
 | `presence:update` | `{ count, at }` — online socket count. |
-| `queue:waiting` | `{ preferDept, ownDept, reason: 'initial' \| 'next' \| 'partner_left' \| 'partner_disconnected', position, notice? }` |
+| `queue:waiting` | `{ reason: 'initial' \| 'next' \| 'partner_left' \| 'partner_disconnected', position, notice? }` |
 | `queue:left` | `{}` |
-| `match:found` | `{ partner: { department \| null }, you: { department \| null, preferDept }, startedAt }` |
+| `match:found` | `{ startedAt }` |
 | `chat:message` | `{ id, text, from: 'you' \| 'stranger', at }` |
 | `chat:blocked` | `{ code, message, strikes, strikeLimit, remaining, muted }` — sent only to the sender of a rule-breaking message. |
 | `chat:closed` | `{ reason: 'you_left' }` |
 | `chat:reported` | `{ reportId, message }` |
 | `moderation:muted` | `{ mutedUntil, retryAfterMs, message }` |
-| `app:error` | `{ code, message, retryAfterMs?, mutedUntil? }` — codes include `INVALID_DEPARTMENT`, `ALREADY_WAITING`, `ALREADY_CHATTING`, `IN_CHAT`, `NOT_WAITING`, `NOT_IN_CHAT`, `RATE_LIMIT`, `MUTED`, `TURNSTILE_FAILED`, `BUSY`, `SERVER_ERROR`. |
+| `app:error` | `{ code, message, retryAfterMs?, mutedUntil? }` — codes include `ALREADY_WAITING`, `ALREADY_CHATTING`, `IN_CHAT`, `NOT_WAITING`, `NOT_IN_CHAT`, `RATE_LIMIT`, `MUTED`, `TURNSTILE_FAILED`, `BUSY`, `SERVER_ERROR`. |
 
 ### Limits
 
@@ -457,8 +455,8 @@ Use this if you want the frontend on a separate free static host (faster cold lo
 | `/api/admin/reports` returns 404 | `ADMIN_TOKEN` is not set on the server. Set it and restart. |
 | `/api/admin/reports` returns 401/429 | Wrong/missing token, or too many failed attempts from your IP (wait ~15 minutes or restart locally). |
 | "Message not sent" on a harmless sentence | A blocklisted word or domain-like pattern matched. Edit `server/blocklists.js` (or ask the reporter to use Report for human review). Check the exact code in DevTools or add a unit test in `tests/moderation.test.js`. |
-| Stuck on "Looking for a USTC stranger…" | Nobody compatible is waiting yet. Department matching is mutual: e.g. a CSE-only seeker without sharing their own department can only match someone who is CSE and chose Any Dept, or chose the seeker's shared department. Try "Any Dept" for testing. |
-| Mutual match not happening after Next | By design, the previous pair is not instantly re-paired while `lastPartnerId` is set. A third user or leaving/re-entering the queue resets it. |
+| Stuck on "Looking for a USTC stranger…" | Nobody else is waiting in the queue. Open a second tab, tick the age/rules box and press Start chatting; the two waiting users pair immediately. |
+| Same person not matching again after Next | By design, the previous pair is not instantly re-paired while `lastPartnerId` is set. A third user or leaving/re-entering the queue resets it. |
 | Windows PowerShell blocks `npm` / `node` | Install Node 18.18+ from nodejs.org and reopen the terminal; or in this workspace only, prepend the portable Node directory to `$env:Path` as described in section 4. |
 
 ---
@@ -466,7 +464,6 @@ Use this if you want the frontend on a separate free static host (faster cold lo
 ## 15. Quick customization guide
 
 - **Colors/theme:** CSS variables at the top of `client/styles.css` (`--bg`, `--surface`, `--primary`, `--coral`, …).
-- **Departments:** edit `server/constants.js` (`DEPARTMENTS`, `OWN_DEPARTMENTS`). The client renders chips/select from `/api/config`, so it updates automatically. Keep the `any` and `none` special values.
 - **Copy / rules / Terms / Privacy:** `client/index.html`. Keep the mandatory checkbox text and `#agree-check` id, and avoid inline scripts/styles because of the CSP.
 - **Limits / strike behavior:** env vars in section 5.
 - **Blocklists:** `server/blocklists.js` (section 8).

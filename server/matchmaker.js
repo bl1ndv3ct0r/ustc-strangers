@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * USTC Strangers - department-aware FIFO matchmaker
+ * USTC Strangers - plain FIFO matchmaker
  * ---------------------------------------------------------------------------
  * Pure in-memory state. No database, no timers, no Socket.IO dependency, so it
  * can be unit-tested in isolation.
@@ -9,23 +9,14 @@
  * State per socket is always exactly one of:
  *   idle -> waiting (in FIFO queue) -> chatting (in exactly one 2-person room)
  *
- * Compatibility is mutual:
- *   A wants B  <=>  A.preferDept === 'any'
- *                   OR (B.ownDept !== 'none' AND A.preferDept === B.ownDept)
- *   B wants A  <=>  the same in reverse
- * A pair is made only when both directions agree.
- *
- * Queue order is FIFO among compatible candidates: the oldest waiting user who
- * fits is always chosen first. `lastPartnerId` prevents two people from being
- * instantly re-paired after one of them presses "Next"; a third user breaks the
- * tie, and either user can leave/return to reset the avoidance.
+ * Every waiting user is compatible with every other waiting user. The oldest
+ * waiting user is paired first (FIFO). `lastPartnerId` only prevents two people
+ * from being instantly re-paired after one of them presses "Next", leaves or
+ * reports; a third user breaks the tie, and re-entering the queue fresh resets
+ * the avoidance.
  */
 
 const crypto = require('crypto');
-const {
-  DEPARTMENT_VALUES,
-  OWN_DEPARTMENT_VALUES
-} = require('./constants');
 
 const DEFAULT_HISTORY_LIMIT = 10;
 
@@ -37,7 +28,7 @@ function codedError(code, message) {
 
 class Matchmaker {
   constructor() {
-    /** @type {Array<{socketId:string, preferDept:string, ownDept:string, joinedAt:number, lastPartnerId:string|null}>} */
+    /** @type {Array<{socketId:string, joinedAt:number, lastPartnerId:string|null}>} */
     this.queue = [];
     /** @type {Map<string, {id:string, users:Array<object>, messages:Array<object>, createdAt:number}>} */
     this.rooms = new Map();
@@ -76,10 +67,10 @@ class Matchmaker {
   // --- Enqueue / match -------------------------------------------------------
 
   /**
-   * Adds a user to the queue and matches immediately if a compatible, non-recent
-   * partner is waiting. The waiting candidate is always chosen oldest-first.
+   * Adds a user to the queue and matches immediately with the oldest waiting
+   * user that is not their recent partner.
    *
-   * @param {{socketId:string, preferDept?:string, ownDept?:string, lastPartnerId?:string|null}} user
+   * @param {{socketId:string, lastPartnerId?:string|null}} user
    * @returns {{status:'waiting', entry:object} | {status:'matched', room:object, users:object[]}}
    */
   enqueue(user) {
@@ -93,19 +84,8 @@ class Matchmaker {
       throw codedError('ALREADY_WAITING', 'You are already in the queue.');
     }
 
-    const preferDept = user.preferDept === undefined ? 'any' : user.preferDept;
-    const ownDept = user.ownDept === undefined ? 'none' : user.ownDept;
-    if (!DEPARTMENT_VALUES.has(preferDept)) {
-      throw codedError('INVALID_DEPARTMENT', 'Unknown department preference.');
-    }
-    if (!OWN_DEPARTMENT_VALUES.has(ownDept)) {
-      throw codedError('INVALID_DEPARTMENT', 'Unknown department.');
-    }
-
     const entry = Object.freeze({
       socketId: user.socketId,
-      preferDept,
-      ownDept,
       joinedAt: Date.now(),
       lastPartnerId: typeof user.lastPartnerId === 'string' ? user.lastPartnerId : null
     });
@@ -124,20 +104,11 @@ class Matchmaker {
     return { status: 'matched', room, users: [candidate, entry] };
   }
 
-  /** True when both users' stated preferences are satisfied and they are not recent partners. */
+  /** Any two distinct users can match unless they were just partners. */
   static canMatch(a, b) {
     if (!a || !b || a.socketId === b.socketId) return false;
     if (a.lastPartnerId === b.socketId || b.lastPartnerId === a.socketId) return false;
-    return Matchmaker.isCompatible(a, b);
-  }
-
-  /** Mutual department compatibility, ignoring recent-partner avoidance. */
-  static isCompatible(a, b) {
-    const aWantsB = a.preferDept === 'any' ||
-      (b.ownDept !== 'none' && a.preferDept === b.ownDept);
-    const bWantsA = b.preferDept === 'any' ||
-      (a.ownDept !== 'none' && b.preferDept === a.ownDept);
-    return aWantsB && bWantsA;
+    return true;
   }
 
   createRoom(userA, userB) {

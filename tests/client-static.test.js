@@ -67,9 +67,33 @@ test('index.html contains the required landing, gate and chat copy', () => {
   assert.match(html, /Chatting with a stranger/);
   assert.match(html, /Terms of Use/);
   assert.match(html, /Privacy Policy/);
-  for (const dept of ['Any Dept', 'CSE', 'EEE', 'Pharmacy', 'BBTech', 'English', 'BBA']) {
-    assert.match(html, new RegExp(dept), `department option ${dept} should be present`);
+});
+
+test('department matching UI is completely removed from the client', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  for (const forbidden of [
+    'Who do you want to meet?',
+    'Any Dept',
+    '>CSE<',
+    '>EEE<',
+    '>Pharmacy<',
+    '>BBTech<',
+    '>BBA<',
+    'own-dept',
+    'preferDept',
+    'ownDept',
+    'Looking for:',
+    'chat-dept',
+    'searching-detail'
+  ]) {
+    assert.equal(html.includes(forbidden), false, `index.html must not contain ${forbidden}`);
   }
+  for (const forbidden of ['preferDept', 'ownDept', 'deptLabel', 'chat-dept', 'searching-detail', 'departments']) {
+    assert.equal(app.includes(forbidden), false, `app.js must not contain ${forbidden}`);
+  }
+  assert.equal(/department/i.test(html.replace(/data-dialog="privacy-dialog"|id="privacy-dialog"/g, '')), false, 'no department copy in the page');
+  assert.equal(/department/i.test(app), false, 'no department logic in app.js');
 });
 
 test('frontend config is public and defaults to same-origin', () => {

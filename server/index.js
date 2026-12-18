@@ -9,12 +9,6 @@ const express = require('express');
 const helmet = require('helmet');
 const { Server } = require('socket.io');
 
-const {
-  DEPARTMENTS,
-  OWN_DEPARTMENTS,
-  DEPARTMENT_VALUES,
-  OWN_DEPARTMENT_VALUES
-} = require('./constants');
 const { Matchmaker } = require('./matchmaker');
 const { moderateMessage, DEFAULT_MAX_LENGTH } = require('./moderation');
 const { ReportStore } = require('./reportStore');
@@ -197,8 +191,6 @@ app.get('/api/config', (req, res) => {
     turnstileEnabled,
     turnstileSiteKey: turnstileEnabled ? config.turnstileSiteKey : null,
     maxMessageLength: config.maxMessageLength,
-    departments: DEPARTMENTS,
-    ownDepartments: OWN_DEPARTMENTS,
     strikeLimit: config.strikeLimit,
     muteMs: config.muteMs,
     historyLimit: config.historyLimit,
@@ -346,14 +338,6 @@ function broadcastOnlineCount() {
   io.emit('presence:update', { count: getOnlineCount(), at: new Date().toISOString() });
 }
 
-function formatPartnerForClient(entry) {
-  return { department: entry.ownDept === 'none' ? null : entry.ownDept };
-}
-
-function formatStoredDepartment(entry) {
-  return entry && entry.ownDept !== 'none' ? entry.ownDept : null;
-}
-
 function muteDurationText(ms) {
   const minutes = Math.round(ms / 60000);
   if (minutes >= 1) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
@@ -400,17 +384,10 @@ function announceMatch(result) {
   const [userA, userB] = result.users;
   const startedAt = new Date(result.room.createdAt).toISOString();
 
-  for (const [self, partner] of [[userA, userB], [userB, userA]]) {
+  for (const self of [userA, userB]) {
     const selfSocket = io.sockets.sockets.get(self.socketId);
     if (!selfSocket) continue;
-    selfSocket.emit('match:found', {
-      partner: formatPartnerForClient(partner),
-      you: {
-        department: formatPartnerForClient(self).department,
-        preferDept: self.preferDept
-      },
-      startedAt
-    });
+    selfSocket.emit('match:found', { startedAt });
   }
 }
 
@@ -420,8 +397,6 @@ function enqueueUser(socket, options) {
   try {
     result = matchmaker.enqueue({
       socketId: socket.id,
-      preferDept: options.preferDept,
-      ownDept: options.ownDept,
       lastPartnerId: options.lastPartnerId || null
     });
   } catch (error) {
@@ -434,8 +409,6 @@ function enqueueUser(socket, options) {
 
   if (result.status === 'waiting') {
     const payload = {
-      preferDept: options.preferDept,
-      ownDept: options.ownDept,
       reason: options.reason || 'initial',
       position: matchmaker.getQueuePosition(socket.id)
     };
@@ -449,8 +422,8 @@ function enqueueUser(socket, options) {
 
 /**
  * Re-queues the user who was left behind (after Next, Leave, Report, mute or
- * disconnect). They keep their original preferences. The previous partner id
- * is passed as lastPartnerId so the two are not instantly re-paired.
+ * disconnect). The previous partner id is passed as lastPartnerId so the two
+ * are not instantly re-paired.
  */
 function requeuePartner(partner, previousPartnerId, reason, notice) {
   if (!partner) return;
@@ -468,8 +441,6 @@ function requeuePartner(partner, previousPartnerId, reason, notice) {
   }
 
   enqueueUser(partnerSocket, {
-    preferDept: partner.preferDept,
-    ownDept: partner.ownDept,
     lastPartnerId: previousPartnerId,
     reason,
     notice
@@ -555,15 +526,6 @@ async function handleQueueJoin(socket, rawPayload) {
     });
   }
 
-  const preferDept = payload.preferDept === undefined ? 'any' : payload.preferDept;
-  const ownDept = payload.ownDept === undefined ? 'none' : payload.ownDept;
-  if (typeof preferDept !== 'string' || !DEPARTMENT_VALUES.has(preferDept)) {
-    return emitError(socket, 'INVALID_DEPARTMENT', 'Please choose a valid department to meet.');
-  }
-  if (typeof ownDept !== 'string' || !OWN_DEPARTMENT_VALUES.has(ownDept)) {
-    return emitError(socket, 'INVALID_DEPARTMENT', 'Please choose a valid department option.');
-  }
-
   const joinToken = consumeToken(socket, 'join', RATE_LIMITS.join);
   if (!joinToken.allowed) {
     return emitError(socket, 'RATE_LIMIT', 'Whoa, slow down a little. Try again in a moment.', {
@@ -599,7 +561,7 @@ async function handleQueueJoin(socket, rawPayload) {
     }
   }
 
-  enqueueUser(socket, { preferDept, ownDept, reason: 'initial' });
+  enqueueUser(socket, { reason: 'initial' });
 }
 
 function handleQueueLeave(socket) {
@@ -638,8 +600,6 @@ function handleChatNext(socket) {
   }
 
   enqueueUser(socket, {
-    preferDept: teardown.leaver.preferDept,
-    ownDept: teardown.leaver.ownDept,
     lastPartnerId: teardown.partner ? teardown.partner.socketId : null,
     reason: 'next'
   });
@@ -746,12 +706,10 @@ function handleChatReport(socket) {
 
   const report = reportStore.add({
     reporter: {
-      sessionId: socket.id,
-      department: formatStoredDepartment(teardown.leaver)
+      sessionId: socket.id
     },
     reported: {
-      sessionId: teardown.partner ? teardown.partner.socketId : 'unknown',
-      department: formatStoredDepartment(teardown.partner)
+      sessionId: teardown.partner ? teardown.partner.socketId : 'unknown'
     },
     recentMessages
   });

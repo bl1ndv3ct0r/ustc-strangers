@@ -82,7 +82,7 @@ test('queue:join requires a valid Turnstile token once per socket', async () => 
     await client.connect();
 
     // 1) Invalid token -> Cloudflare stub says no -> TURNSTILE_FAILED, not queued.
-    client.join('any', 'none', { turnstileToken: 'invalid-token-123456' });
+    client.join({ turnstileToken: 'invalid-token-123456' });
     const failed = await client.waitFor('app:error');
     assert.equal(failed.code, 'TURNSTILE_FAILED');
     assert.equal(fetchCalls.length, 1);
@@ -90,7 +90,7 @@ test('queue:join requires a valid Turnstile token once per socket', async () => 
     assert.equal(fetchCalls[0].options.body.get('response'), 'invalid-token-123456');
 
     // 2) Valid token -> verified, joins the queue.
-    client.join('any', 'none', { turnstileToken: VALID_TOKEN });
+    client.join({ turnstileToken: VALID_TOKEN });
     const waiting = await client.waitFor('queue:waiting');
     assert.equal(waiting.reason, 'initial');
     assert.equal(fetchCalls.length, 2);
@@ -100,7 +100,7 @@ test('queue:join requires a valid Turnstile token once per socket', async () => 
 
     // 3) The same socket is already verified: requeueing needs no new token and
     //    does not call Cloudflare again.
-    client.join('any', 'none');
+    client.join();
     const waitingAgain = await client.waitFor('queue:waiting');
     assert.equal(waitingAgain.reason, 'initial');
     assert.equal(fetchCalls.length, 2, 'verification happens once per socket');
@@ -119,23 +119,23 @@ test('missing or too-short tokens are rejected without calling Cloudflare; a new
   const second = createTestClient(baseUrl);
   try {
     await first.connect();
-    first.join('any', 'none');
+    first.join();
     const missing = await first.waitFor('app:error');
     assert.equal(missing.code, 'TURNSTILE_FAILED');
 
-    first.join('any', 'none', { turnstileToken: 'short' });
+    first.join({ turnstileToken: 'short' });
     const tooShort = await first.waitFor('app:error');
     assert.equal(tooShort.code, 'TURNSTILE_FAILED');
     assert.equal(fetchCalls.length, 0, 'missing/short tokens fail before any network call');
 
-    first.join('any', 'none', { turnstileToken: VALID_TOKEN });
+    first.join({ turnstileToken: VALID_TOKEN });
     await first.waitFor('queue:waiting');
     first.socket.emit('queue:leave');
     await first.waitFor('queue:left');
 
     // A separate connection starts unverified.
     await second.connect();
-    second.join('any', 'none', { turnstileToken: VALID_TOKEN });
+    second.join({ turnstileToken: VALID_TOKEN });
     await second.waitFor('queue:waiting');
     second.socket.emit('queue:leave');
     await second.waitFor('queue:left');

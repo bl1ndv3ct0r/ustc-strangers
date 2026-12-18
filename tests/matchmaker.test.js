@@ -4,11 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Matchmaker } = require('../server/matchmaker');
 
-function user(socketId, preferDept = 'any', ownDept = 'none', extra = {}) {
-  return { socketId, preferDept, ownDept, ...extra };
+function user(socketId, extra = {}) {
+  return { socketId, ...extra };
 }
 
-test('any/any users are matched immediately in FIFO order', () => {
+test('the first waiting user is paired immediately with the next user who joins', () => {
   const mm = new Matchmaker();
   const a = mm.enqueue(user('a'));
   assert.equal(a.status, 'waiting');
@@ -32,64 +32,37 @@ test('any/any users are matched immediately in FIFO order', () => {
   assert.equal(mm.getStats().waiting, 0);
 });
 
-test('department compatibility is mutual', () => {
+test('matching is pure FIFO regardless of any extra fields on the user object', () => {
   const mm = new Matchmaker();
-  // A wants CSE but shares nothing.
-  assert.equal(mm.enqueue(user('a', 'cse')).status, 'waiting');
+  // Legacy department fields are ignored: any two waiting users match.
+  assert.equal(mm.enqueue(user('a', { preferDept: 'cse', ownDept: 'none' })).status, 'waiting');
+  assert.equal(mm.enqueue(user('b', { preferDept: 'any', ownDept: 'eee' })).status, 'matched');
+  assert.equal(mm.isInRoom('a'), true);
+  assert.equal(mm.isInRoom('b'), true);
 
-  // B is EEE and wants any: A wants CSE, so B cannot take A.
-  assert.equal(mm.enqueue(user('b', 'any', 'eee')).status, 'waiting');
+  const waiting = mm.enqueue(user('c', { preferDept: 'bba', ownDept: 'cse' }));
+  assert.equal(waiting.status, 'waiting');
+  assert.deepEqual(Object.keys(waiting.entry).sort(), ['joinedAt', 'lastPartnerId', 'socketId']);
+  assert.equal(waiting.entry.preferDept, undefined);
+  assert.equal(waiting.entry.ownDept, undefined);
 
-  // C shares CSE and wants EEE -> compatible with B in both directions, but A
-  // still wants a CSE student and does not match C.
-  const matched = mm.enqueue(user('c', 'eee', 'cse'));
-  assert.equal(matched.status, 'matched');
-  assert.deepEqual(matched.users.map((u) => u.socketId), ['b', 'c']);
-
-  // D shares CSE and wants any -> now A gets a mutual match.
-  const second = mm.enqueue(user('d', 'any', 'cse'));
+  const second = mm.enqueue(user('d', { preferDept: 'english', ownDept: 'bba' }));
   assert.equal(second.status, 'matched');
-  assert.deepEqual(second.users.map((u) => u.socketId), ['a', 'd']);
-  assert.equal(mm.getStats().waiting, 0);
+  assert.deepEqual(second.users.map((u) => u.socketId), ['c', 'd']);
+  assert.equal(Matchmaker.isCompatible, undefined);
 });
 
-test('specific department cannot match someone who did not share a department', () => {
+test('the oldest eligible waiter is chosen, skipping a recent partner', () => {
   const mm = new Matchmaker();
-  mm.enqueue(user('a', 'cse', 'none'));
-  const result = mm.enqueue(user('b', 'any', 'none'));
-  assert.equal(result.status, 'waiting');
-  assert.equal(mm.isInRoom('a'), false);
-  assert.equal(mm.isInRoom('b'), false);
-});
+  // b and c were just partnered with each other, so they wait. b is older,
+  // but b was also just partnered with "new", so b is skipped for "new".
+  assert.equal(mm.enqueue(user('b', { lastPartnerId: 'new' })).status, 'waiting');
+  assert.equal(mm.enqueue(user('c', { lastPartnerId: 'b' })).status, 'waiting');
 
-test('two users with matching stated departments and mutual preferences match', () => {
-  const mm = new Matchmaker();
-  mm.enqueue(user('a', 'eee', 'cse'));
-  const result = mm.enqueue(user('b', 'cse', 'eee'));
+  const result = mm.enqueue(user('new'));
   assert.equal(result.status, 'matched');
-  assert.deepEqual(result.users.map((u) => u.socketId), ['a', 'b']);
-  assert.equal(Matchmaker.isCompatible(user('x', 'eee', 'cse'), user('y', 'cse', 'eee')), true);
-  assert.equal(Matchmaker.isCompatible(user('x', 'bba', 'cse'), user('y', 'any', 'eee')), false);
-});
-
-test('the oldest compatible waiter is always chosen, skipping incompatible ones', () => {
-  const mm = new Matchmaker();
-  // "cse-any" and "cse-english" cannot match each other (the second wants an
-  // English student, the first does not share English), so both can wait.
-  assert.equal(mm.enqueue(user('cse-any', 'any', 'cse')).status, 'waiting');
-  assert.equal(mm.enqueue(user('cse-english', 'english', 'cse')).status, 'waiting');
-
-  // A seeker who shares English and wants CSE fits BOTH waiters; FIFO picks the
-  // older one.
-  const result = mm.enqueue(user('seeker-1', 'cse', 'english'));
-  assert.equal(result.status, 'matched');
-  assert.deepEqual(result.users.map((u) => u.socketId), ['cse-any', 'seeker-1']);
-  assert.deepEqual(mm.queue.map((u) => u.socketId), ['cse-english']);
-
-  const second = mm.enqueue(user('seeker-2', 'cse', 'english'));
-  assert.equal(second.status, 'matched');
-  assert.deepEqual(second.users.map((u) => u.socketId), ['cse-english', 'seeker-2']);
-  assert.equal(mm.getStats().waiting, 0);
+  assert.deepEqual(result.users.map((u) => u.socketId), ['c', 'new']);
+  assert.deepEqual(mm.queue.map((u) => u.socketId), ['b']);
 });
 
 test('previous partners are not immediately re-paired while alternatives exist', () => {
@@ -108,8 +81,8 @@ test('previous partners are not immediately re-paired while alternatives exist',
   assert.equal(mm.getStats().activeRooms, 0);
 
   // Both re-enter with each other marked as last partner -> they must wait.
-  assert.equal(mm.enqueue(user('b', 'any', 'none', { lastPartnerId: 'a' })).status, 'waiting');
-  assert.equal(mm.enqueue(user('a', 'any', 'none', { lastPartnerId: 'b' })).status, 'waiting');
+  assert.equal(mm.enqueue(user('b', { lastPartnerId: 'a' })).status, 'waiting');
+  assert.equal(mm.enqueue(user('a', { lastPartnerId: 'b' })).status, 'waiting');
   assert.equal(mm.getStats().activeRooms, 0);
 
   // A third person pairs with the older waiter (b), not a.
@@ -124,25 +97,24 @@ test('previous partners are not immediately re-paired while alternatives exist',
   assert.equal(mm.isInRoom('d'), true);
 });
 
-test('all department values are accepted and invalid values are rejected', () => {
+test('re-entering the queue fresh resets the recent-partner avoidance', () => {
   const mm = new Matchmaker();
-  for (const dept of ['any', 'cse', 'eee', 'pharmacy', 'bbtech', 'english', 'bba']) {
-    const id = `p-${dept}`;
-    const res = mm.enqueue(user(id, dept, 'none'));
-    assert.equal(res.status, 'waiting', `${dept} should be a valid target`);
-    mm.removeFromQueue(id);
-  }
-  for (const dept of ['none', 'cse', 'eee', 'pharmacy', 'bbtech', 'english', 'bba']) {
-    const id = `o-${dept}`;
-    const res = mm.enqueue(user(id, 'any', dept));
-    assert.equal(res.status, 'waiting', `${dept} should be a valid own department`);
-    mm.removeFromQueue(id);
-  }
+  mm.enqueue(user('a'));
+  assert.equal(mm.enqueue(user('b')).status, 'matched');
+  mm.teardownRoom('a');
 
-  assert.throws(() => mm.enqueue(user('bad1', 'any', 'any')), (err) => err.code === 'INVALID_DEPARTMENT');
-  assert.throws(() => mm.enqueue(user('bad2', 'math', 'none')), (err) => err.code === 'INVALID_DEPARTMENT');
-  assert.throws(() => mm.enqueue(user('bad3', 'cse', 'unknown')), (err) => err.code === 'INVALID_DEPARTMENT');
-  assert.throws(() => mm.enqueue(user('', 'any', 'none')), (err) => err.code === 'INVALID_USER');
+  // No lastPartnerId: both are fresh arrivals and pair again.
+  assert.equal(mm.enqueue(user('b')).status, 'waiting');
+  const again = mm.enqueue(user('a'));
+  assert.equal(again.status, 'matched');
+  assert.deepEqual(again.users.map((u) => u.socketId), ['b', 'a']);
+});
+
+test('invalid user input is rejected', () => {
+  const mm = new Matchmaker();
+  assert.throws(() => mm.enqueue(null), (err) => err.code === 'INVALID_USER');
+  assert.throws(() => mm.enqueue({}), (err) => err.code === 'INVALID_USER');
+  assert.throws(() => mm.enqueue({ socketId: '' }), (err) => err.code === 'INVALID_USER');
 });
 
 test('a socket cannot be queued or roomed twice', () => {
@@ -157,12 +129,16 @@ test('a socket cannot be queued or roomed twice', () => {
 
 test('removeFromQueue and disconnect cleanly remove waiting users', () => {
   const mm = new Matchmaker();
-  mm.enqueue(user('a', 'cse', 'cse'));
-  mm.enqueue(user('b', 'bba', 'bba'));
+
+  mm.enqueue(user('a'));
+  assert.equal(mm.getQueuePosition('a'), 1);
   assert.equal(mm.removeFromQueue('a'), true);
   assert.equal(mm.removeFromQueue('a'), false);
-  assert.equal(mm.getQueuePosition('b'), 1);
+  assert.equal(mm.getQueuePosition('a'), null);
+  assert.equal(mm.getStats().waiting, 0);
 
+  mm.enqueue(user('b'));
+  assert.equal(mm.getQueuePosition('b'), 1);
   const result = mm.disconnect('b');
   assert.equal(result.wasQueued, true);
   assert.equal(result.teardown, null);
@@ -171,8 +147,8 @@ test('removeFromQueue and disconnect cleanly remove waiting users', () => {
 
 test('disconnect tears down an active room and returns the partner', () => {
   const mm = new Matchmaker();
-  mm.enqueue(user('a', 'cse', 'eee'));
-  const match = mm.enqueue(user('b', 'eee', 'cse'));
+  mm.enqueue(user('a'));
+  const match = mm.enqueue(user('b'));
 
   const result = mm.disconnect('a');
   assert.equal(result.wasQueued, false);
