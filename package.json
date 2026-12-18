@@ -1,0 +1,24 @@
+{
+  "name": "ustc-strangers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "No-signup, text-only 1-on-1 random chat for USTC students.",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

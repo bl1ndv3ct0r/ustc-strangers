@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1411">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Talk to one random USTC stranger. Text only. No signup. Chats are temporary and deleted when you leave.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss: ws: http://localhost:* http://127.0.0.1:*; frame-src https://challenges.cloudflare.com; form-action 'self'">
+  <title>USTC Strangers — Talk to one random USTC stranger</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/socket.io.min.js" defer></script>
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <noscript>
+    <div class="noscript-banner">USTC Strangers needs JavaScript to work. Please enable JavaScript in your browser and reload the page.</div>
+  </noscript>
+
+  <main id="main" class="app-shell" tabindex="-1">
+
+    <!-- ================================================================== -->
+    <!-- 1. Landing                                                         -->
+    <!-- ================================================================== -->
+    <section id="screen-landing" class="screen screen--landing" aria-labelledby="landing-title">
+      <div class="landing-wrap">
+        <div class="landing-card">
+          <div class="brand-mark" aria-hidden="true">
+            <span class="brand-dots brand-dots--lg">
+              <span class="dot dot--green"></span>
+              <span class="dot dot--coral"></span>
+            </span>
+          </div>
+
+          <p class="eyebrow">Campus chat · Text only</p>
+          <h1 id="landing-title" class="landing-title">USTC Strangers</h1>
+          <p class="landing-subtitle">Talk to one random USTC stranger. Text only. No signup.</p>
+
+          <div class="online-badge" role="status" aria-live="polite">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="landing-online">Connecting…</span>
+          </div>
+
+          <button type="button" id="start-btn" class="btn btn-primary btn-hero" disabled>
+            <span>Start chatting</span>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 12h14"></path>
+              <path d="m13 6 6 6-6 6"></path>
+            </svg>
+          </button>
+          <p id="connection-note" class="connection-note" role="status" hidden>Can’t reach the server. Retrying…</p>
+
+          <div class="zero-history-badge">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="4" y="10" width="16" height="10" rx="2.5"></rect>
+              <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+            </svg>
+            <span><strong>Zero history</strong> · Chats are temporary &amp; deleted when you leave</span>
+          </div>
+
+          <ul class="feature-row" aria-label="Highlights">
+            <li><span aria-hidden="true">✓</span> No signup, no profile</li>
+            <li><span aria-hidden="true">✓</span> Chats are temporary</li>
+            <li><span aria-hidden="true">✓</span> Deleted when you leave</li>
+          </ul>
+
+          <p class="fine-print">
+            We keep no chat history: a chat is deleted as soon as either of you leaves it. If someone
+            presses <strong>Report</strong>, only that chat’s last few messages are kept briefly for
+            safety review. You must be 18 or older to use USTC Strangers.
+          </p>
+
+          <div class="landing-links">
+            <button type="button" class="inline-link inline-link--muted" data-dialog="terms-dialog">Terms</button>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <button type="button" class="inline-link inline-link--muted" data-dialog="privacy-dialog">Privacy Policy</button>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span class="landing-disclaimer">Student-run, not an official USTC service</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 2. Rules gate                                                      -->
+    <!-- ================================================================== -->
+    <section id="screen-gate" class="screen screen--gate" aria-labelledby="gate-title" hidden>
+      <div class="gate-wrap">
+        <div class="screen-heading">
+          <button type="button" id="gate-back" class="icon-btn icon-btn--bordered" aria-label="Back to home">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </button>
+          <h2 id="gate-title">Before you start</h2>
+        </div>
+
+        <div class="card rules-card">
+          <ul class="rules-list">
+            <li>
+              <span class="rule-tag">AGE 18+</span>
+              <p>You must be 18 or older. If you are younger, please leave.</p>
+            </li>
+            <li>
+              <span class="rule-tag">RESPECT</span>
+              <p>No harassment, bullying, threats or hate.</p>
+            </li>
+            <li>
+              <span class="rule-tag">CLEAN</span>
+              <p>No sexual content or “oshlil kotha”. Do not send or ask for it.</p>
+            </li>
+            <li>
+              <span class="rule-tag">LANGUAGE</span>
+              <p>No Bengali or English slurs (gali).</p>
+            </li>
+            <li>
+              <span class="rule-tag">PRIVATE</span>
+              <p>No BD phone numbers, links or social media.</p>
+            </li>
+            <li>
+              <span class="rule-tag">NO ADS</span>
+              <p>No ads, promotion, selling or scams. Nothing illegal.</p>
+            </li>
+            <li>
+              <span class="rule-tag">HUMANS ONLY</span>
+              <p>No bots, scripts or automated chatting. Real people only.</p>
+            </li>
+          </ul>
+        </div>
+        <p class="gate-note">
+          Chats are deleted when they end. A reported chat’s recent messages are kept briefly so a
+          moderator can review them. Rule-breakers may be muted or removed.
+        </p>
+
+        <form id="gate-form" class="gate-form" novalidate>
+          <div class="card field-card">
+            <fieldset class="field-group">
+              <legend class="field-label">Who do you want to meet?</legend>
+              <div class="chip-grid">
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="any" checked>
+                  <span>Any Dept</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="cse">
+                  <span>CSE</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="eee">
+                  <span>EEE</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="pharmacy">
+                  <span>Pharmacy</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="bbtech">
+                  <span>BBTech</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="english">
+                  <span>English</span>
+                </label>
+                <label class="dept-chip">
+                  <input type="radio" name="preferDept" value="bba">
+                  <span>BBA</span>
+                </label>
+              </div>
+              <p class="field-hint">
+                Matching is mutual: you meet someone whose department fits your choice, and whose choice fits yours.
+              </p>
+            </fieldset>
+          </div>
+
+          <div class="card field-card">
+            <label class="field-label" for="own-dept">Your department <span>(optional)</span></label>
+            <div class="select-wrap">
+              <select id="own-dept" name="ownDept">
+                <option value="none" selected>Prefer not to say</option>
+                <option value="cse">CSE</option>
+                <option value="eee">EEE</option>
+                <option value="pharmacy">Pharmacy</option>
+                <option value="bbtech">BBTech</option>
+                <option value="english">English</option>
+                <option value="bba">BBA</option>
+              </select>
+            </div>
+            <p class="field-hint">
+              Optional, but sharing it helps people who chose a specific department find you. It only appears as a small label while you chat.
+            </p>
+          </div>
+
+          <div id="turnstile-wrap" class="turnstile-wrap" hidden>
+            <div id="turnstile-container" class="turnstile-container"></div>
+            <p id="turnstile-hint" class="field-hint turnstile-hint">Quick human check before matching. Powered by Cloudflare Turnstile.</p>
+          </div>
+
+          <div class="card agree-card">
+            <div class="agree-row">
+              <input type="checkbox" id="agree-check" class="agree-input">
+              <label for="agree-check" class="agree-label">I am 18 or older and agree to the rules,</label>
+              <button type="button" class="inline-link" data-dialog="terms-dialog">Terms</button>
+              <span class="agree-joiner">and</span>
+              <button type="button" class="inline-link" data-dialog="privacy-dialog">Privacy Policy</button>
+              <span class="agree-joiner" aria-hidden="true">.</span>
+            </div>
+          </div>
+
+          <p id="gate-error" class="form-error" role="alert" hidden></p>
+
+          <button type="submit" id="gate-start" class="btn btn-primary btn-block" disabled>Start chatting</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 3. Searching                                                       -->
+    <!-- ================================================================== -->
+    <section id="screen-searching" class="screen screen--searching" aria-labelledby="searching-title" hidden>
+      <div class="status-card">
+        <div class="radar" aria-hidden="true">
+          <span class="radar-ring radar-ring--1"></span>
+          <span class="radar-ring radar-ring--2"></span>
+          <span class="radar-ring radar-ring--3"></span>
+          <span class="radar-core">
+            <span class="dot dot--green"></span>
+            <span class="dot dot--coral"></span>
+          </span>
+        </div>
+
+        <p class="eyebrow">One-on-one · Text only</p>
+        <h2 id="searching-title">Looking for a USTC stranger…</h2>
+        <p id="searching-detail" class="searching-detail">Looking for: Any Dept</p>
+        <p id="searching-notice" class="notice-box" role="status" hidden></p>
+
+        <ul class="searching-tips">
+          <li>Say hi and keep it friendly.</li>
+          <li>Never share phone numbers, links or socials.</li>
+          <li>Use <strong>Next</strong> any time if it’s not a good fit.</li>
+        </ul>
+
+        <p class="status-online">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="searching-online">Connecting…</span>
+        </p>
+
+        <button type="button" id="cancel-search" class="btn btn-secondary">Cancel search</button>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 4. Chat                                                            -->
+    <!-- ================================================================== -->
+    <section id="screen-chat" class="screen screen--chat" aria-label="Chat with a stranger" hidden>
+      <div class="chat-shell">
+        <header class="chat-topbar">
+          <div class="chat-peer">
+            <span class="brand-dots brand-dots--sm" aria-hidden="true">
+              <span class="dot dot--green"></span>
+              <span class="dot dot--coral"></span>
+            </span>
+            <div class="chat-peer-text">
+              <h2 class="chat-title">Chatting with a stranger</h2>
+              <p class="chat-meta">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="chat-online">Connecting…</span>
+                <span id="chat-dept-wrap" hidden>
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span id="chat-dept" class="dept-tag"></span>
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div class="menu-wrap">
+            <button type="button" id="chat-menu-btn" class="icon-btn" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="5" r="1.8"></circle>
+                <circle cx="12" cy="12" r="1.8"></circle>
+                <circle cx="12" cy="19" r="1.8"></circle>
+              </svg>
+            </button>
+            <div id="chat-menu" class="menu" role="menu" aria-label="Chat options" hidden>
+              <button type="button" id="menu-report" class="menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M5 21V4"></path>
+                  <path d="M5 4h11l-2 4 2 4H5"></path>
+                </svg>
+                <span>Report</span>
+              </button>
+              <button type="button" id="menu-leave" class="menu-item menu-item--danger" role="menuitem">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M10 17l5-5-5-5"></path>
+                  <path d="M15 12H3"></path>
+                  <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path>
+                </svg>
+                <span>Leave</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div id="chat-scroll" class="chat-scroll" role="log" aria-live="polite" aria-relevant="additions" aria-label="Chat messages" tabindex="0">
+          <p id="chat-intro" class="chat-intro">You are now chatting with a stranger. Say hi!</p>
+          <div id="messages" class="messages"></div>
+        </div>
+
+        <div id="warning-banner" class="warning-banner" role="alert" hidden>
+          <span class="warning-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M12 9v4"></path>
+              <path d="M12 17h.01"></path>
+              <path d="M10.3 3.9 2.4 17.2A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+            </svg>
+          </span>
+          <div class="warning-copy">
+            <strong id="warning-title">Message not sent</strong>
+            <p id="warning-text"></p>
+          </div>
+        </div>
+
+        <form id="composer" class="composer" autocomplete="off" novalidate>
+          <button type="button" id="next-btn" class="btn-next" aria-label="Skip to the next stranger">Next</button>
+          <div id="input-wrap" class="input-wrap">
+            <textarea id="message-input" rows="1" placeholder="Type a message" aria-label="Type a message" enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
+            <span id="char-count" class="char-count" aria-hidden="true"></span>
+          </div>
+          <button type="submit" id="send-btn" class="btn-send" aria-label="Send message" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M12 19V5"></path>
+              <path d="m5.5 11.5 6.5-6.5 6.5 6.5"></path>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 5. Temporarily muted                                               -->
+    <!-- ================================================================== -->
+    <section id="screen-muted" class="screen screen--centered" aria-labelledby="muted-title" hidden>
+      <div class="status-card status-card--muted">
+        <div class="icon-badge icon-badge--danger" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+        </div>
+        <p class="eyebrow">Time out</p>
+        <h2 id="muted-title">Temporarily muted</h2>
+        <p id="muted-message" class="status-text">You’ve been muted for a short break after repeated rule breaks.</p>
+        <p id="muted-timer" class="cooldown-timer" aria-live="off">05:00</p>
+        <p class="cooldown-caption">until you can chat again</p>
+        <p class="fine-print fine-print--center">
+          Take a breath and come back when the timer ends. Breaking the rules again can lead to a longer mute.
+        </p>
+        <div class="status-actions">
+          <button type="button" id="muted-retry" class="btn btn-primary" disabled>Please wait…</button>
+          <button type="button" id="muted-home" class="btn btn-secondary">Back to home</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 6. Report sent                                                     -->
+    <!-- ================================================================== -->
+    <section id="screen-reported" class="screen screen--centered" aria-labelledby="reported-title" hidden>
+      <div class="status-card">
+        <div class="icon-badge icon-badge--success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="m5 12.5 4.2 4.2L19 7"></path>
+          </svg>
+        </div>
+        <p class="eyebrow">Thank you</p>
+        <h2 id="reported-title">Report sent</h2>
+        <p id="reported-message" class="status-text">
+          Report received. Thanks for helping keep USTC Strangers safe. You’ve left the chat.
+        </p>
+        <p class="fine-print fine-print--center">
+          Only this chat’s recent messages, department labels, temporary session IDs and the time
+          were saved for review. The other person was not told about your report.
+        </p>
+        <div class="status-actions">
+          <button type="button" id="reported-home" class="btn btn-primary">Back to home</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================================================================== -->
+  <!-- Dialogs                                                              -->
+  <!-- ==================================================================== -->
+
+  <dialog id="terms-dialog" class="modal" aria-labelledby="terms-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="terms-title">Terms of Use</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close Terms">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-updated">Last updated: December 2026</p>
+        <p>USTC Strangers is a free, text-only, one-on-one chat for students of the University of Science and Technology Chittagong (USTC). It is a student-run project and is not an official USTC service or endorsed by the university.</p>
+
+        <h3>1. Eligibility</h3>
+        <p>You must be 18 years or older to use USTC Strangers. By ticking the age box and starting a chat, you confirm that you meet this requirement.</p>
+
+        <h3>2. No account, no profile</h3>
+        <p>There is no signup or login. You are identified only by a temporary, random session ID that exists while your browser is connected. Do not treat the chat as anonymous against determined technical investigation, and never share personal information.</p>
+
+        <h3>3. Rules of conduct</h3>
+        <ul>
+          <li>No harassment, bullying, threats or hate speech.</li>
+          <li>No sexual content, requests for sexual content, or “oshlil kotha”.</li>
+          <li>No Bengali or English slurs (gali).</li>
+          <li>No Bangladeshi phone numbers, links, email addresses, social-media handles or other contact details.</li>
+          <li>No advertising, promotion, selling, scams or illegal activity.</li>
+          <li>No bots, scripts, automation or attempts to bypass moderation, rate limits or human checks.</li>
+        </ul>
+
+        <h3>4. Moderation and enforcement</h3>
+        <p>Messages are checked automatically on the server before they are delivered. Blocked messages are not sent to the other person. Breaking the rules can earn strikes; three strikes within the strike window result in a temporary mute and removal from the chat. We may also disconnect or block clients that abuse the service. Do not try to evade the filters — the rules apply whether or not a message is caught.</p>
+
+        <h3>5. Reports</h3>
+        <p>The Report option is available in every chat. Reporting ends the chat for you and saves a short snapshot for review. Misusing reports is not allowed.</p>
+
+        <h3>6. Availability and termination</h3>
+        <p>The service is provided “as is” and “as available”, without warranties. Features may change, and the service may be unavailable during maintenance, restarts or free-tier limits. You may stop using it at any time by closing the page.</p>
+
+        <h3>7. Limitation of liability</h3>
+        <p>To the extent permitted by law, the maintainers are not liable for losses arising from use of the service or from interactions with other users. You chat with strangers at your own discretion and risk. If someone threatens you or commits an offence, contact the appropriate authorities.</p>
+
+        <h3>8. Changes</h3>
+        <p>These terms may be updated as the project changes. The “Last updated” date above will change when they do. Continuing to use the service after an update means you accept the revised terms.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="privacy-dialog" class="modal" aria-labelledby="privacy-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="privacy-title">Privacy Policy</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close Privacy Policy">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-updated">Last updated: December 2026</p>
+        <p>USTC Strangers is built to collect as little as possible. This policy explains exactly what happens to your data.</p>
+
+        <h3>What we do not collect</h3>
+        <ul>
+          <li>No account, name, email, phone number or password.</li>
+          <li>No cookies or advertising identifiers set by USTC Strangers.</li>
+          <li>No analytics, tracking pixels or third-party advertising.</li>
+          <li>No database of chats and no permanent chat logs.</li>
+        </ul>
+
+        <h3>While you chat</h3>
+        <p>Your messages pass through the chat server so they can be delivered and checked against the rules. Each live chat keeps a rolling buffer of its last few messages in server memory only, so that a Report can include recent context. This buffer is discarded the moment the chat ends — when either person presses Next, leaves, is disconnected, or is removed for breaking the rules.</p>
+        <p>Your selected department and whether you shared your own department are held in memory for matching and shown only as a small label to your chat partner.</p>
+
+        <h3>Reports</h3>
+        <p>A report snapshot is created only when someone explicitly confirms Report. It contains the last five to ten messages from that chat, department labels, the temporary session IDs of both participants, the time of the report and when it expires. Reports are kept in server memory for a limited time (24 hours by default), are visible only to an administrator with the secret admin token, and are automatically deleted. No IP address, browser fingerprint or real name is added to the snapshot. Reports may disappear earlier if the server restarts.</p>
+
+        <h3>Technical data and security</h3>
+        <p>Like almost any website, the hosting providers (for example Render, Vercel or Netlify) and Cloudflare may process basic technical data such as IP addresses, timestamps and request headers to deliver the service and protect it from abuse. Those providers operate under their own privacy policies. We use short-lived in-memory rate limits and moderation strikes tied to a connection, not to a stored profile.</p>
+
+        <h3>Human check (optional)</h3>
+        <p>If Cloudflare Turnstile is enabled, your browser loads a challenge from Cloudflare and a one-time token is sent to our server for verification before your first match. Cloudflare’s handling of that challenge is governed by Cloudflare’s privacy policy. Turnstile is disabled by default in local development.</p>
+
+        <h3>Children</h3>
+        <p>USTC Strangers is for people aged 18 and over. If you are under 18, do not use it.</p>
+
+        <h3>Your choices</h3>
+        <p>You can use the service without sharing your department, leave any chat at any time, and close the tab to end your session immediately. To ask a question about a report or this policy, contact the maintainer of the deployment you are using.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="report-dialog" class="modal modal--sm" aria-labelledby="report-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="report-title">Report this stranger?</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close report dialog">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>If someone is breaking the rules, send us a snapshot for review. This ends the chat for you.</p>
+        <ul class="report-points">
+          <li>The last few messages from this chat (up to <span id="report-history-label">10</span>)</li>
+          <li>Department labels and both temporary session IDs</li>
+          <li>The time of the report</li>
+        </ul>
+        <p class="report-retention">Saved in memory for up to <span id="report-ttl-label">24 hours</span>, then deleted automatically. The other person is not told about your report.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button type="button" id="confirm-report" class="btn btn-danger">Report &amp; leave chat</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>
