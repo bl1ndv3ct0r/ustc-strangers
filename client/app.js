@@ -36,6 +36,8 @@
   var NEXT_TIMEOUT_MS = 4000;
   var CANCEL_TIMEOUT_MS = 3000;
   var WARNING_AUTO_HIDE_MS = 10000;
+  var TYPING_IDLE_MS = 1200;
+  var PEER_TYPING_TIMEOUT_MS = 3000;
   var TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
   function $(id) {
@@ -88,6 +90,11 @@
     sendInFlight: false,
     warningTimer: null,
     isComposing: false,
+
+    // Typing indicator (never stored server-side)
+    typingStarted: false,
+    typingTimer: null,
+    peerTypingTimer: null,
 
     // Report dialog
     reportSending: false,
@@ -521,6 +528,7 @@
 
   function onWaiting(payload) {
     var data = payload && typeof payload === 'object' ? payload : {};
+    clearPeerTyping();
     finishJoining();
     state.leaving = false;
     resetNextConfirm();
@@ -634,6 +642,70 @@
     wrap.classList.toggle('is-near', length >= Math.floor(max * 0.9));
   }
 
+  // -------------------------------------------------------------------------
+  // Peer typing indicator - ephemeral UI state, never stored in history
+  // -------------------------------------------------------------------------
+
+  function setTypingIndicator(visible) {
+    var el = $('typing-indicator');
+    if (el) el.hidden = !visible;
+  }
+
+  function clearPeerTyping() {
+    if (state.peerTypingTimer) {
+      window.clearTimeout(state.peerTypingTimer);
+      state.peerTypingTimer = null;
+    }
+    setTypingIndicator(false);
+  }
+
+  function onPeerTyping(payload) {
+    if (!state.inChat || state.screen !== 'chat') return;
+    var typing = Boolean(payload && payload.typing === true);
+    if (!typing) {
+      clearPeerTyping();
+      return;
+    }
+    setTypingIndicator(true);
+    if (state.peerTypingTimer) window.clearTimeout(state.peerTypingTimer);
+    // Safety net: hide if the matching stop event is lost.
+    state.peerTypingTimer = window.setTimeout(function () {
+      state.peerTypingTimer = null;
+      setTypingIndicator(false);
+    }, PEER_TYPING_TIMEOUT_MS);
+  }
+
+  function stopTyping(silent) {
+    if (state.typingTimer) {
+      window.clearTimeout(state.typingTimer);
+      state.typingTimer = null;
+    }
+    if (!state.typingStarted) return;
+    state.typingStarted = false;
+    if (!silent && state.socket && state.connected) state.socket.emit('typing:stop');
+  }
+
+  function noteTypingActivity() {
+    if (!state.inChat || !state.composerEnabled || state.leaving) return;
+    if (!state.socket || !state.connected) return;
+
+    var input = $('message-input');
+    if (!input || input.value.length === 0) {
+      stopTyping();
+      return;
+    }
+
+    if (!state.typingStarted) {
+      state.typingStarted = true;
+      state.socket.emit('typing:start');
+    }
+    if (state.typingTimer) window.clearTimeout(state.typingTimer);
+    state.typingTimer = window.setTimeout(function () {
+      state.typingTimer = null;
+      stopTyping();
+    }, TYPING_IDLE_MS);
+  }
+
   function resizeTextarea() {
     var input = $('message-input');
     if (!input) return;
@@ -737,6 +809,8 @@
 
   function cleanupChatUi() {
     state.inChat = false;
+    stopTyping(true);
+    clearPeerTyping();
     state.leaving = false;
     state.reportSending = false;
     state.pendingSend = null;
@@ -774,6 +848,8 @@
     finishJoining();
     clearNextTimeout();
     resetNextConfirm();
+    stopTyping(true);
+    clearPeerTyping();
     state.leaving = false;
     resetReportButton();
 
@@ -803,6 +879,9 @@
     if (typeof payload.text !== 'string') return;
 
     appendMessage(payload.from, payload.text, payload.at);
+
+    // A delivered message implies the stranger stopped typing.
+    if (payload.from === 'stranger') clearPeerTyping();
 
     if (payload.from === 'you') {
       var input = $('message-input');
@@ -865,6 +944,7 @@
       return;
     }
 
+    stopTyping();
     state.pendingSend = trimmed;
     state.sendInFlight = true;
     updateSendButton();
@@ -900,6 +980,7 @@
     updateCharCount();
     resizeTextarea();
     updateSendButton();
+    noteTypingActivity();
   }
 
   // -------------------------------------------------------------------------
@@ -923,6 +1004,7 @@
       state.pendingSend = null;
       setComposerEnabled(false);
       if (btn) btn.disabled = true;
+      stopTyping();
       state.socket.emit('chat:next');
 
       clearNextTimeout();
@@ -964,6 +1046,7 @@
     setComposerEnabled(false);
     var next = $('next-btn');
     if (next) next.disabled = true;
+    stopTyping();
     state.socket.emit('chat:leave');
   }
 
@@ -1002,6 +1085,7 @@
       btn.disabled = true;
       btn.textContent = 'Sending…';
     }
+    stopTyping();
     state.socket.emit('chat:report');
   }
 
@@ -1248,6 +1332,8 @@
   function onSocketDisconnect() {
     state.connected = false;
     state.onlineCount = null;
+    stopTyping(true);
+    clearPeerTyping();
     state.sendInFlight = false;
     state.pendingSend = null;
     state.leaving = false;
@@ -1378,6 +1464,7 @@
     socket.on('chat:blocked', onChatBlocked);
     socket.on('chat:closed', onChatClosed);
     socket.on('chat:reported', onChatReported);
+    socket.on('peer:typing', onPeerTyping);
     socket.on('moderation:muted', onMuted);
     socket.on('app:error', onAppError);
   }

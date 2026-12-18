@@ -309,6 +309,60 @@ test('Matching is plain FIFO with no department filter; messages are forwarded o
   }
 });
 
+test('Typing signals stay inside the matched pair and are never stored', async () => {
+  reportStore.clear();
+  const a = createTestClient(baseUrl);
+  const b = createTestClient(baseUrl);
+  const c = createTestClient(baseUrl);
+  try {
+    await connectAll(a, b, c);
+
+    a.join();
+    await a.waitFor('queue:waiting');
+    b.join();
+    await Promise.all([a.waitFor('match:found'), b.waitFor('match:found')]);
+
+    // A third user waits in the queue but is not in the room.
+    c.join();
+    await c.waitFor('queue:waiting');
+
+    const markA = a.mark();
+    const markB = b.mark();
+    const markC = c.mark();
+
+    a.socket.emit('typing:start');
+    assert.deepEqual(await b.waitFor('peer:typing'), { typing: true });
+    await delay(80);
+    assert.deepEqual(a.eventsAfter(markA, 'peer:typing'), [], 'the sender never gets their own typing signal');
+    assert.deepEqual(c.eventsAfter(markC, 'peer:typing'), [], 'typing is not broadcast outside the room');
+
+    a.socket.emit('typing:stop');
+    assert.deepEqual(await b.waitFor('peer:typing'), { typing: false });
+
+    b.socket.emit('typing:start');
+    assert.deepEqual(await a.waitFor('peer:typing'), { typing: true });
+    b.socket.emit('typing:stop');
+    assert.deepEqual(await a.waitFor('peer:typing'), { typing: false });
+
+    // Nothing about typing reaches the chat history or a report snapshot.
+    a.socket.emit('chat:message', { text: 'hello there' });
+    await a.waitFor('chat:message', (m) => m.from === 'you');
+    await b.waitFor('chat:message', (m) => m.from === 'stranger');
+    assert.deepEqual(b.eventsAfter(markB, 'peer:typing').length, 2);
+
+    a.socket.emit('chat:report');
+    const reported = await a.waitFor('chat:reported');
+    const stored = reportStore.list().find((entry) => entry.id === reported.reportId);
+    assert.ok(stored);
+    assert.deepEqual(stored.recentMessages.map((m) => m.text), ['hello there']);
+  } finally {
+    a.close();
+    b.close();
+    c.close();
+    await delay(30);
+  }
+});
+
 test('Next requeues the displaced partner first and does not instantly re-pair the two', async () => {
   const c = createTestClient(baseUrl);
   const d = createTestClient(baseUrl);

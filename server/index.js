@@ -305,7 +305,8 @@ const RATE_LIMITS = Object.freeze({
   message: { capacity: 5, refillMs: 1000 }, // burst 5, then 1 msg/sec
   join: { capacity: 3, refillMs: 1500 },
   next: { capacity: 3, refillMs: 2000 },
-  report: { capacity: 2, refillMs: 5000 }
+  report: { capacity: 2, refillMs: 5000 },
+  typing: { capacity: 8, refillMs: 2000 }
 });
 
 function consumeToken(socket, bucketName, { capacity, refillMs }) {
@@ -682,6 +683,28 @@ function handleChatMessage(socket, rawPayload) {
   }
 }
 
+/**
+ * Relays an ephemeral typing signal to the other user in the same room only.
+ * Nothing is stored: typing state never reaches chat history or report snapshots.
+ */
+function handleTyping(socket, typing) {
+  const room = matchmaker.getRoomForSocket(socket.id);
+  if (!room) return;
+  const partner = room.users.find((user) => user.socketId !== socket.id);
+  if (!partner) return;
+
+  // Stop is always relayed so the indicator can never get stuck; start bursts
+  // are throttled to keep a malicious client from spamming the partner.
+  if (typing) {
+    const token = consumeToken(socket, 'typing', RATE_LIMITS.typing);
+    if (!token.allowed) return;
+  }
+
+  const partnerSocket = io.sockets.sockets.get(partner.socketId);
+  if (!partnerSocket || !partnerSocket.connected) return;
+  partnerSocket.emit('peer:typing', { typing });
+}
+
 function handleChatReport(socket) {
   const room = matchmaker.getRoomForSocket(socket.id);
   if (!room) {
@@ -764,6 +787,8 @@ io.on('connection', (socket) => {
   registerSafely(socket, 'chat:leave', (s) => handleChatLeave(s));
   registerSafely(socket, 'chat:message', handleChatMessage);
   registerSafely(socket, 'chat:report', (s) => handleChatReport(s));
+  registerSafely(socket, 'typing:start', (s) => handleTyping(s, true));
+  registerSafely(socket, 'typing:stop', (s) => handleTyping(s, false));
 
   socket.on('disconnect', () => {
     try {

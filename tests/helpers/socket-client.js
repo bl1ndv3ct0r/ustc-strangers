@@ -16,6 +16,7 @@ const RECORDED_EVENTS = [
   'chat:blocked',
   'chat:closed',
   'chat:reported',
+  'peer:typing',
   'moderation:muted',
   'app:error'
 ];

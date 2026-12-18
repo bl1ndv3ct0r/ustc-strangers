@@ -73,6 +73,11 @@
             safety review. You must be 18 or older to use USTC Strangers.
           </p>
 
+          <p class="creator-credit">
+            <span class="creator-prompt" aria-hidden="true">$</span>
+            <span>Made by <strong>S. M. Ashfaq Uddin</strong> <span class="credit-sep" aria-hidden="true">·</span> CSE, USTC</span>
+          </p>
+
           <div class="landing-links">
             <button type="button" class="inline-link inline-link--muted" data-dialog="terms-dialog">Terms</button>
             <span class="dot-sep" aria-hidden="true">·</span>
@@ -207,6 +212,7 @@
               <p class="chat-meta">
                 <span class="live-dot" aria-hidden="true"></span>
                 <span id="chat-online">Connecting…</span>
+                <span class="chat-credit">· by S. M. Ashfaq Uddin</span>
               </p>
             </div>
           </div>
@@ -256,6 +262,16 @@
             <strong id="warning-title">Message not sent</strong>
             <p id="warning-text"></p>
           </div>
+        </div>
+
+        <div id="typing-indicator" class="typing-indicator" role="status" aria-live="polite" hidden>
+          <span class="typing-prompt" aria-hidden="true">&gt;</span>
+          <span>Stranger is typing</span>
+          <span class="typing-dots" aria-hidden="true">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </span>
         </div>
 
         <form id="composer" class="composer" autocomplete="off" novalidate>

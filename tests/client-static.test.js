@@ -75,6 +75,26 @@ test('index.html contains the required landing, gate and chat copy', () => {
   assert.match(html, /Chatting with a stranger/);
   assert.match(html, /Terms of Use/);
   assert.match(html, /Privacy Policy/);
+  assert.match(html, /Made by <strong>S\. M\. Ashfaq Uddin<\/strong>/);
+  assert.match(html, /CSE, USTC/);
+  assert.match(html, /Stranger is typing/);
+});
+
+test('typing indicator is ephemeral, text-only and wired to the socket', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+
+  assert.match(html, /id="typing-indicator"[^>]*role="status"[^>]*aria-live="polite"[^>]*hidden/);
+  assert.match(html, /class="typing-dots"/);
+  assert.equal((html.match(/class="typing-dot"/g) || []).length, 3);
+
+  for (const needle of ['typing:start', 'typing:stop', 'peer:typing']) {
+    assert.ok(app.includes(needle), `app.js should handle ${needle}`);
+  }
+  assert.match(app, /TYPING_IDLE_MS = 1200/);
+  assert.match(app, /setTypingIndicator/);
+  // The indicator text is static markup; app.js only toggles visibility.
+  assert.equal(app.includes('Stranger is typing'), false);
 });
 
 test('the USTC logo image is the favicon and replaces the two-circle mark in every view', () => {
@@ -104,6 +124,16 @@ test('the USTC logo image is the favicon and replaces the two-circle mark in eve
   for (const selector of ['.logo-frame', '.brand-logo', '.radar-core', '.chat-logo']) {
     assert.ok(css.includes(selector), `styles.css should style ${selector}`);
   }
+});
+
+test('terminal theme uses monospace typography and phosphor accents', () => {
+  const css = read('styles.css');
+  for (const token of ['JetBrains Mono', 'Fira Code', 'Consolas', '#00ff88', '#22c55e', '#050807', '#0b120f']) {
+    assert.ok(css.includes(token), `styles.css should use ${token}`);
+  }
+  assert.match(css, /\.typing-indicator\s*\{/);
+  assert.match(css, /\.creator-credit\s*\{/);
+  assert.match(css, /@keyframes typing-blink/);
 });
 
 test('department matching UI is completely removed from the client', () => {
