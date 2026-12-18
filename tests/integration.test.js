@@ -81,7 +81,7 @@ test('HTTP: static frontend, config, health, security headers and CORS', async (
   assert.equal(home.headers['x-content-type-options'], 'nosniff');
   assert.equal(home.headers['cache-control'], 'no-cache');
 
-  for (const asset of ['/styles.css', '/app.js', '/config.js', '/favicon.svg', '/vendor/socket.io.min.js']) {
+  for (const asset of ['/styles.css', '/app.js', '/config.js', '/favicon.svg', '/assets/ustc-logo.png', '/vendor/socket.io.min.js']) {
     const response = await request(asset);
     assert.equal(response.status, 200, `${asset} should be served`);
     assert.ok(response.body.length > 100, `${asset} should not be empty`);

@@ -8,7 +8,7 @@
   <meta name="description" content="Talk to one random USTC stranger. Text only. No signup. Chats are temporary and deleted when you leave.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss: ws: http://localhost:* http://127.0.0.1:*; frame-src https://challenges.cloudflare.com; form-action 'self'">
   <title>USTC Strangers — Talk to one random USTC stranger</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/ustc-logo.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/socket.io.min.js" defer></script>
   <script src="config.js" defer></script>
@@ -29,10 +29,9 @@
     <section id="screen-landing" class="screen screen--landing" aria-labelledby="landing-title">
       <div class="landing-wrap">
         <div class="landing-card">
-          <div class="brand-mark" aria-hidden="true">
-            <span class="brand-dots brand-dots--lg">
-              <span class="dot dot--green"></span>
-              <span class="dot dot--coral"></span>
+          <div class="brand-mark">
+            <span class="brand-logo logo-frame">
+              <img src="assets/ustc-logo.png" alt="USTC Strangers logo" width="80" height="80">
             </span>
           </div>
 
@@ -165,13 +164,12 @@
     <!-- ================================================================== -->
     <section id="screen-searching" class="screen screen--searching" aria-labelledby="searching-title" hidden>
       <div class="status-card">
-        <div class="radar" aria-hidden="true">
-          <span class="radar-ring radar-ring--1"></span>
-          <span class="radar-ring radar-ring--2"></span>
-          <span class="radar-ring radar-ring--3"></span>
-          <span class="radar-core">
-            <span class="dot dot--green"></span>
-            <span class="dot dot--coral"></span>
+        <div class="radar">
+          <span class="radar-ring radar-ring--1" aria-hidden="true"></span>
+          <span class="radar-ring radar-ring--2" aria-hidden="true"></span>
+          <span class="radar-ring radar-ring--3" aria-hidden="true"></span>
+          <span class="radar-core logo-frame">
+            <img src="assets/ustc-logo.png" alt="USTC Strangers logo" width="52" height="52">
           </span>
         </div>
 
@@ -201,9 +199,8 @@
       <div class="chat-shell">
         <header class="chat-topbar">
           <div class="chat-peer">
-            <span class="brand-dots brand-dots--sm" aria-hidden="true">
-              <span class="dot dot--green"></span>
-              <span class="dot dot--coral"></span>
+            <span class="chat-logo logo-frame">
+              <img src="assets/ustc-logo.png" alt="USTC Strangers logo" width="34" height="34">
             </span>
             <div class="chat-peer-text">
               <h2 class="chat-title">Chatting with a stranger</h2>

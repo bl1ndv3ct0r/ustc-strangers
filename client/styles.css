@@ -386,46 +386,53 @@ h2[tabindex="-1"]:focus {
 .brand-mark {
   display: flex;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
-.brand-dots {
+/* Shared soft-light backing so the dark USTC PNG never reads as a black
+   sticker on the emerald/charcoal surfaces. */
+.logo-frame {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
+  background: linear-gradient(145deg, #f4fdf9 0%, #dcefe7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    0 0 0 4px rgba(52, 227, 165, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-.brand-dots .dot {
+.logo-frame img {
   display: block;
-  border-radius: 50%;
+  object-fit: cover;
 }
 
-.brand-dots .dot--green {
-  background: var(--primary);
+.brand-logo {
+  padding: 8px;
+  border-radius: 26px;
 }
 
-.brand-dots .dot--coral {
-  background: var(--coral);
+.brand-logo img {
+  width: 80px;
+  height: 80px;
+  border-radius: 18px;
 }
 
-.brand-dots--lg .dot {
-  width: 30px;
-  height: 30px;
-  border: 3px solid #10211b;
+.chat-logo {
+  padding: 4px;
+  border-radius: 13px;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.32),
+    0 0 0 3px rgba(52, 227, 165, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-.brand-dots--lg .dot + .dot {
-  margin-left: -10px;
-}
-
-.brand-dots--sm .dot {
-  width: 20px;
-  height: 20px;
-  border: 2px solid #10211b;
-}
-
-.brand-dots--sm .dot + .dot {
-  margin-left: -7px;
+.chat-logo img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
 }
 
 .landing-title {
@@ -851,32 +858,20 @@ h2[tabindex="-1"]:focus {
 .radar-core {
   position: relative;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 54px;
-  height: 54px;
+  width: 68px;
+  height: 68px;
+  padding: 8px;
   border-radius: 50%;
-  background: #14271f;
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.38),
+    0 0 0 4px rgba(52, 227, 165, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-.radar-core .dot {
-  display: block;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2.5px solid #14271f;
-}
-
-.radar-core .dot--green {
-  background: var(--primary);
-}
-
-.radar-core .dot--coral {
-  background: var(--coral);
-  margin-left: -8px;
+.radar-core img {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
 }
 
 .notice-box {
@@ -1662,7 +1657,18 @@ dialog.modal::backdrop {
   }
 
   .brand-mark {
-    margin-bottom: 13px;
+    margin-bottom: 14px;
+  }
+
+  .brand-logo {
+    padding: 7px;
+    border-radius: 23px;
+  }
+
+  .brand-logo img {
+    width: 70px;
+    height: 70px;
+    border-radius: 16px;
   }
 
   .landing-title {
@@ -1838,9 +1844,15 @@ dialog.modal::backdrop {
     font-size: 0.9rem;
   }
 
-  .brand-dots--sm .dot {
-    width: 17px;
-    height: 17px;
+  .chat-logo {
+    padding: 3px;
+    border-radius: 11px;
+  }
+
+  .chat-logo img {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
   }
 
   .btn-next {

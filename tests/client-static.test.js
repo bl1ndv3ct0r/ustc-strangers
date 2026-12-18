@@ -13,7 +13,7 @@ function read(file) {
 }
 
 test('client bundle files exist', () => {
-  for (const file of ['index.html', 'styles.css', 'app.js', 'config.js', 'favicon.svg', 'vendor/socket.io.min.js']) {
+  for (const file of ['index.html', 'styles.css', 'app.js', 'config.js', 'favicon.svg', 'assets/ustc-logo.png', 'vendor/socket.io.min.js']) {
     const full = path.join(clientDir, file);
     assert.equal(fs.existsSync(full), true, `${file} should exist`);
     if (file !== 'vendor/socket.io.min.js') {
@@ -21,6 +21,14 @@ test('client bundle files exist', () => {
     }
   }
   assert.ok(fs.statSync(path.join(clientDir, 'vendor/socket.io.min.js')).size > 10_000);
+
+  const logo = fs.readFileSync(path.join(clientDir, 'assets/ustc-logo.png'));
+  assert.deepEqual(
+    Array.from(logo.subarray(0, 8)),
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    'assets/ustc-logo.png must be a real PNG'
+  );
+  assert.ok(logo.length > 10_000, 'assets/ustc-logo.png should be a full-size logo image');
 });
 
 test('client never uses HTML injection sinks for dynamic content', () => {
@@ -67,6 +75,35 @@ test('index.html contains the required landing, gate and chat copy', () => {
   assert.match(html, /Chatting with a stranger/);
   assert.match(html, /Terms of Use/);
   assert.match(html, /Privacy Policy/);
+});
+
+test('the USTC logo image is the favicon and replaces the two-circle mark in every view', () => {
+  const html = read('index.html');
+  const css = read('styles.css');
+
+  assert.match(html, /<link rel="icon" href="assets\/ustc-logo\.png" type="image\/png">/);
+  assert.equal(html.includes('favicon.svg'), false, 'the old SVG favicon link should be gone');
+
+  const logos = html.match(/<img\b[^>]*src="assets\/ustc-logo\.png"[^>]*>/g) || [];
+  assert.equal(logos.length, 3, 'landing hero, searching radar and chat header should each use the logo');
+  for (const tag of logos) {
+    assert.match(tag, /alt="USTC Strangers logo"/, `logo must have meaningful alt text: ${tag}`);
+    assert.match(tag, /\bwidth="\d+"/, `logo must reserve width to avoid layout shift: ${tag}`);
+    assert.match(tag, /\bheight="\d+"/, `logo must reserve height to avoid layout shift: ${tag}`);
+  }
+
+  assert.match(html, /class="brand-mark"[\s\S]*?class="brand-logo logo-frame"[\s\S]*?<img src="assets\/ustc-logo\.png"/);
+  assert.match(html, /class="radar"[\s\S]*?class="radar-core logo-frame"[\s\S]*?<img src="assets\/ustc-logo\.png"/);
+  assert.match(html, /class="chat-logo logo-frame"[\s\S]*?<img src="assets\/ustc-logo\.png"/);
+
+  for (const legacy of ['brand-dots', 'dot--green', 'dot--coral']) {
+    assert.equal(html.includes(legacy), false, `index.html must not keep the old two-circle mark (${legacy})`);
+    assert.equal(css.includes(legacy), false, `styles.css must not keep the old two-circle mark (${legacy})`);
+  }
+
+  for (const selector of ['.logo-frame', '.brand-logo', '.radar-core', '.chat-logo']) {
+    assert.ok(css.includes(selector), `styles.css should style ${selector}`);
+  }
 });
 
 test('department matching UI is completely removed from the client', () => {

@@ -30,7 +30,9 @@ ustc-strangers/
 │   ├── styles.css              # Dark emerald theme, dot-grid background, responsive rules
 │   ├── app.js                  # Socket.IO client logic, state machine, safe DOM rendering
 │   ├── config.js               # window.USTC_CONFIG = { SERVER_URL: "" }  <-- edit for split deploys
-│   ├── favicon.svg             # Two overlapping circles (emerald + coral)
+│   ├── assets/
+│   │   └── ustc-logo.png       # USTC logo: favicon, landing hero, searching radar, chat header
+│   ├── favicon.svg             # Legacy two-circle favicon (unused by index.html)
 │   └── vendor/
 │       └── socket.io.min.js    # Bundled Socket.IO 4.8 browser client (no CDN required)
 ├── server/
@@ -401,7 +403,7 @@ Use this if you want the frontend on a separate free static host (faster cold lo
      Then in the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and push to `main`.
    - Or copy `client/*` into a `docs/` folder on `main` and choose **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
 3. Add `https://<your-username>.github.io` to Render's `CLIENT_ORIGINS` (the origin is just scheme + host, no path; if you use a custom domain, add that origin too).
-4. All client asset paths are relative (`styles.css`, `app.js`, `vendor/socket.io.min.js`, `favicon.svg`), so the site works from a project subpath like `https://<user>.github.io/ustc-strangers/`.
+4. All client asset paths are relative (`styles.css`, `app.js`, `vendor/socket.io.min.js`, `assets/ustc-logo.png`), so the site works from a project subpath like `https://<user>.github.io/ustc-strangers/`.
 
 **GitHub Pages notes:** public repos get Pages on the free plan; Pages has a soft 1 GB site / 100 GB-per-month bandwidth guideline and CDN caching, so allow a minute or two after deploys. GitHub Actions minutes are free for public repositories (private repos draw from the monthly quota).
 
